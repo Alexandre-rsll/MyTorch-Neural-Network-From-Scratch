@@ -1,6 +1,15 @@
 import numpy as np
 
 
+def relu(z):
+    return np.maximum(0, z)
+
+
+def softmax(z):
+    exp_z = np.exp(z - np.max(z))
+    return exp_z / np.sum(exp_z)
+
+
 class Network:
     """Perceptron multicouche : W (out, in), b (out, 1), exemples en colonnes."""
 
@@ -18,5 +27,7 @@ class Network:
         self.weights = []
         self.biases = []
         for n_in, n_out in zip(self.layers[:-1], self.layers[1:]):
+            bound = n_in ** -0.5
             self.weights.append((np.random.rand(n_out, n_in) * 2 - 1) * bound)
             self.biases.append(np.zeros((n_out, 1)))
+
