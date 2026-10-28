@@ -31,3 +31,15 @@ class Network:
             self.weights.append((np.random.rand(n_out, n_in) * 2 - 1) * bound)
             self.biases.append(np.zeros((n_out, 1)))
 
+    def forward(self, X):
+        """Retourne les Z et les A de chaque couche, le backward en aura besoin."""
+        Zs = []
+        As = [X]
+        for i in range(len(self.weights)):
+            Z = np.dot(self.weights[i], As[-1]) + self.biases[i]
+            Zs.append(Z)
+            if i == len(self.weights) - 1:
+                As.append(softmax(Z))
+            else:
+                As.append(relu(Z))
+        return Zs, As
