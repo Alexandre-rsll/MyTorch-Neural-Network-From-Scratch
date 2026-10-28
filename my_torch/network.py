@@ -6,8 +6,13 @@ def relu(z):
 
 
 def softmax(z):
-    exp_z = np.exp(z - np.max(z, axis=-1, keepdims=True))
-    return exp_z / np.sum(exp_z, axis=-1, keepdims=True)
+    exp_z = np.exp(z - np.max(z, axis=0, keepdims=True))
+    return exp_z / np.sum(exp_z, axis=0, keepdims=True)
+
+def cross_entropy_loss(Y, A):
+    """Cross-entropy moyenne sur le batch, Y en one-hot et A les probabilites."""
+    epsilon = 1e-12
+    return -np.sum(Y * np.log(A + epsilon)) / Y.shape[1]
 
 
 class Network:
