@@ -50,6 +50,23 @@ Tensor<T>::Tensor(std::vector<std::size_t> shape, std::vector<T> data)
             + std::to_string(shapeSize(_shape)) + " values, got " + std::to_string(_data.size()));
 }
 
+template <typename T>
+std::size_t Tensor<T>::rows() const
+{
+    if (_shape.size() != 2)
+        throw std::invalid_argument("rows: tensor of shape " + shapeToString(_shape) + " is not 2D");
+    return _shape[0];
+}
+
+template <typename T>
+std::size_t Tensor<T>::cols() const
+{
+    if (_shape.size() != 2)
+        throw std::invalid_argument("cols: tensor of shape " + shapeToString(_shape) + " is not 2D");
+    return _shape[1];
+}
+
+
 template class Tensor<float>;
 template class Tensor<double>;
 
