@@ -66,6 +66,35 @@ std::size_t Tensor<T>::cols() const
     return _shape[1];
 }
 
+template <typename T>
+Tensor<T> Tensor<T>::matmul(const Tensor &other) const
+{
+    if (cols() != other.rows())
+        throw std::invalid_argument("matmul: shapes " + shapeToString(_shape) + " and "
+            + shapeToString(other._shape) + " are not compatible");
+    Tensor result({rows(), other.cols()});
+
+    for (std::size_t i = 0; i < rows(); ++i)
+        for (std::size_t k = 0; k < cols(); ++k) {
+            const T value = this->at(i, k);
+            for (std::size_t j = 0; j < other.cols(); ++j)
+                result.at(i, j) += value * other.at(k, j);
+        }
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::transpose() const
+{
+    Tensor result({cols(), rows()});
+
+    for (std::size_t i = 0; i < rows(); ++i)
+        for (std::size_t j = 0; j < cols(); ++j)
+            result.at(j, i) = at(i, j);
+    return result;
+}
+
+
 
 template class Tensor<float>;
 template class Tensor<double>;
