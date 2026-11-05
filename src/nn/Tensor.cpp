@@ -100,7 +100,7 @@ Tensor<T> Tensor<T>::addRowVector(const Tensor &bias) const
     if (bias.rows() != 1 || bias.cols() != cols())
         throw std::invalid_argument("addRowVector: bias of shape " + shapeToString(bias._shape)
             + " does not fit tensor of shape " + shapeToString(_shape));
-    Tensor result = *;
+    Tensor result = *this;
 
     for (std::size_t i = 0; i < rows(); ++i)
         for (std::size_t j = 0; j < cols(); ++j)
@@ -131,7 +131,56 @@ std::vector<std::size_t> Tensor<T>::argmaxRows() const
     return best;
 }
 
+template <typename T>
+void Tensor<T>::requireSameShape(const Tensor &other, const char *operation) const
+{
+    if (_shape != other._shape)
+        throw std::invalid_argument(std::string(operation) + ": shapes " + shapeToString(_shape) + " and "
+            + shapeToString(other._shape) + " differ");
+}
 
+template <typename T>
+Tensor<T> Tensor<T>::operator+(const Tensor &other) const
+{
+    requireSameShape(other, "operator+");
+    Tensor result = *this;
+
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] += other[i];
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::operator-(const Tensor &other) const
+{
+    requireSameShape(other, "operator-");
+    Tensor result = *this;
+
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] -= other[i];
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::operator*(const Tensor &other) const
+{
+    requireSameShape(other, "operator*");
+    Tensor result = *this;
+
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] *= other[i];
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::operator*(T scalar) const
+{
+    Tensor result = *this;
+
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] *= scalar;
+    return result;
+}
 
 template class Tensor<float>;
 template class Tensor<double>;
