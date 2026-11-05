@@ -1,0 +1,186 @@
+/*
+** EPITECH PROJECT, 2026
+** my_torch
+** File description:
+** Config
+*/
+
+#include "parsing/Config.hpp"
+#include "parsing/Fen.hpp"
+#include "parsing/Label.hpp"
+#include "parsing/ParseError.hpp"
+#include "parsing/StringUtils.hpp"
+
+#include <fstream>
+#include <functional>
+#include <limits>
+#include <map>
+#include <set>
+#include <string_view>
+#include <utility>
+
+namespace mytorch {
+
+namespace {
+
+void require(bool condition, const std::string &message)
+{
+    if (!condition)
+        throw ParseError(message);
+}
+
+long long toInt(std::string_view value, const std::string &key)
+{
+    const auto number = utils::parseInt(value);
+    require(number.has_value(), key + " must be an integer, got '" + std::string(value) + "'");
+    return *number;
+}
+
+double toDouble(std::string_view value, const std::string &key)
+{
+    const auto number = utils::parseDouble(value);
+    require(number.has_value(), key + " must be a number, got '" + std::string(value) + "'");
+    return *number;
+}
+
+template <typename Enum>
+Enum toEnum(std::string_view value, const std::string &key,
+    const std::vector<std::pair<std::string_view, Enum>> &choices)
+{
+    std::string allowed;
+
+    for (const auto &[name, item] : choices) {
+        if (name == value)
+            return item;
+        allowed += (allowed.empty() ? "" : ", ") + std::string(name);
+    }
+    throw ParseError(key + " must be one of: " + allowed + ", got '" + std::string(value) + "'");
+}
+
+std::vector<std::size_t> toLayers(std::string_view value)
+{
+    std::vector<std::size_t> layers;
+
+    for (const auto field : utils::split(value, ',')) {
+        const long long size = toInt(utils::trim(field), "every layer size");
+        require(size >= 1, "every layer needs at least one neuron");
+        layers.push_back(static_cast<std::size_t>(size));
+    }
+    return layers;
+}
+
+using Setter = std::function<void(NetworkConfig &, std::string_view)>;
+
+const std::map<std::string, Setter, std::less<>> &setters()
+{
+    static const std::map<std::string, Setter, std::less<>> table = {
+        {"layers", [](NetworkConfig &c, std::string_view v) { c.layers = toLayers(v); }},
+        {"hidden_activation", [](NetworkConfig &c, std::string_view v) {
+            c.hiddenActivation = toEnum<Activation>(v, "hidden_activation", {
+                {"relu", Activation::Relu},
+            });
+        }},
+        {"weight_init", [](NetworkConfig &c, std::string_view v) {
+            c.weightInit = toEnum<WeightInit>(v, "weight_init", {
+                {"he", WeightInit::He},
+            });
+        }},
+        {"learning_rate", [](NetworkConfig &c, std::string_view v) {
+            c.learningRate = toDouble(v, "learning_rate");
+            require(c.learningRate > 0.0, "learning_rate must be > 0");
+        }},
+        {"epochs", [](NetworkConfig &c, std::string_view v) {
+            const long long epochs = toInt(v, "epochs");
+            require(epochs >= 1, "epochs must be >= 1");
+            c.epochs = static_cast<std::size_t>(epochs);
+        }},
+        {"batch_size", [](NetworkConfig &c, std::string_view v) {
+            const long long batchSize = toInt(v, "batch_size");
+            require(batchSize >= 1, "batch_size must be >= 1");
+            c.batchSize = static_cast<std::size_t>(batchSize);
+        }},
+        {"l2", [](NetworkConfig &c, std::string_view v) {
+            c.l2 = toDouble(v, "l2");
+            require(c.l2 >= 0.0, "l2 must be >= 0");
+        }},
+        {"validation_split", [](NetworkConfig &c, std::string_view v) {
+            c.validationSplit = toDouble(v, "validation_split");
+            require(c.validationSplit >= 0.0 && c.validationSplit < 1.0, "validation_split must be in [0, 1)");
+        }},
+        {"patience", [](NetworkConfig &c, std::string_view v) {
+            const long long patience = toInt(v, "patience");
+            require(patience >= 0, "patience must be >= 0");
+            c.patience = static_cast<std::size_t>(patience);
+        }},
+        {"seed", [](NetworkConfig &c, std::string_view v) {
+            const long long seed = toInt(v, "seed");
+            require(seed >= 0 && seed <= std::numeric_limits<unsigned>::max(), "seed must be a positive 32-bit integer");
+            c.seed = static_cast<unsigned>(seed);
+        }},
+    };
+    return table;
+}
+
+void validate(const NetworkConfig &config)
+{
+    require(!config.layers.empty(), "missing required key 'layers'");
+    require(config.layers.size() >= 2, "layers needs at least an input and an output layer");
+    require(config.layers.front() == FEN_INPUT_SIZE,
+        "the input layer must have " + std::to_string(FEN_INPUT_SIZE) + " neurons (FEN encoding size), got "
+            + std::to_string(config.layers.front()));
+    require(config.layers.back() == NB_LABELS,
+        "the output layer must have " + std::to_string(NB_LABELS) + " neurons (one per label), got "
+            + std::to_string(config.layers.back()));
+}
+
+} // namespace
+
+NetworkConfig parseConfig(std::istream &in, const std::string &sourceName)
+{
+    NetworkConfig config;
+    std::set<std::string, std::less<>> seenKeys;
+    std::string line;
+    std::size_t lineNumber = 0;
+
+    while (std::getline(in, line)) {
+        ++lineNumber;
+        std::string_view content = line;
+        content = utils::trim(content.substr(0, content.find('#')));
+        if (content.empty())
+            continue;
+        try {
+            const std::size_t equal = content.find('=');
+            require(equal != std::string_view::npos, "expected 'key=value', got '" + std::string(content) + "'");
+            const std::string_view key = utils::trim(content.substr(0, equal));
+            const std::string_view value = utils::trim(content.substr(equal + 1));
+            require(!key.empty(), "missing key before '='");
+            require(!value.empty(), "missing value for '" + std::string(key) + "'");
+
+            const auto setter = setters().find(key);
+            require(setter != setters().end(), "unknown key '" + std::string(key) + "'");
+            require(seenKeys.insert(std::string(key)).second, "key '" + std::string(key) + "' given twice");
+            setter->second(config, value);
+        } catch (const ParseError &error) {
+            throw ParseError(sourceName + ":" + std::to_string(lineNumber) + ": " + error.what());
+        }
+    }
+    if (in.bad())
+        throw ParseError("error while reading '" + sourceName + "'");
+    try {
+        validate(config);
+    } catch (const ParseError &error) {
+        throw ParseError(sourceName + ": " + error.what());
+    }
+    return config;
+}
+
+NetworkConfig loadConfig(const std::string &path)
+{
+    std::ifstream file(path);
+
+    if (!file)
+        throw ParseError("cannot open '" + path + "'");
+    return parseConfig(file, path);
+}
+
+} // namespace mytorch
