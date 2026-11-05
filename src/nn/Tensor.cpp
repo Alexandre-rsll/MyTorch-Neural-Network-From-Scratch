@@ -90,8 +90,45 @@ Tensor<T> Tensor<T>::transpose() const
 
     for (std::size_t i = 0; i < rows(); ++i)
         for (std::size_t j = 0; j < cols(); ++j)
-            result.at(j, i) = at(i, j);
+            result.at(j, i) = this->at(i, j);
     return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::addRowVector(const Tensor &bias) const
+{
+    if (bias.rows() != 1 || bias.cols() != cols())
+        throw std::invalid_argument("addRowVector: bias of shape " + shapeToString(bias._shape)
+            + " does not fit tensor of shape " + shapeToString(_shape));
+    Tensor result = *;
+
+    for (std::size_t i = 0; i < rows(); ++i)
+        for (std::size_t j = 0; j < cols(); ++j)
+            result.at(i, j) += bias[j];
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::sumRows() const
+{
+    Tensor result({1, cols()});
+
+    for (std::size_t i = 0; i < rows(); ++i)
+        for (std::size_t j = 0; j < cols(); ++j)
+            result[j] += this->at(i, j);
+    return result;
+}
+
+template <typename T>
+std::vector<std::size_t> Tensor<T>::argmaxRows() const
+{
+    std::vector<std::size_t> best(rows(), 0);
+
+    for (std::size_t i = 0; i < rows(); ++i)
+        for (std::size_t j = 1; j < cols(); ++j)
+            if (this->at(i, j) > this->at(i, best[i]))
+                best[i] = j;
+    return best;
 }
 
 
