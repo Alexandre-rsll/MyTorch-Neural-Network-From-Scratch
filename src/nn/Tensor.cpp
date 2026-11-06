@@ -7,6 +7,8 @@
 
 #include "nn/Tensor.hpp"
 
+#include <Eigen/Core>
+
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -31,6 +33,24 @@ std::string shapeToString(const std::vector<std::size_t> &shape)
     for (std::size_t i = 0; i < shape.size(); ++i)
         text += (i ? ", " : "") + std::to_string(shape[i]);
     return text + "}";
+}
+
+template <typename T>
+using MatrixMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
+
+template <typename T>
+using ConstMatrixMap = Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
+
+template <typename T>
+MatrixMap<T> asMatrix(Tensor<T> &t)
+{
+    return MatrixMap<T>(t.data(), static_cast<Eigen::Index>(t.rows()), static_cast<Eigen::Index>(t.cols()));
+}
+
+template <typename T>
+ConstMatrixMap<T> asMatrix(const Tensor<T> &t)
+{
+    return ConstMatrixMap<T>(t.data(), static_cast<Eigen::Index>(t.rows()), static_cast<Eigen::Index>(t.cols()));
 }
 
 }
@@ -72,20 +92,33 @@ Tensor<T> Tensor<T>::matmul(const Tensor &other) const
     if (cols() != other.rows())
         throw std::invalid_argument("matmul: shapes " + shapeToString(_shape) + " and "
             + shapeToString(other._shape) + " are not compatible");
-    const std::size_t n = rows();
-    const std::size_t m = cols();
-    const std::size_t p = other.cols();
-    Tensor result({n, p});
-    const T *a = this->data();
-    const T *b = other.data();
-    T *r = result.data();
+    Tensor result({rows(), other.cols()});
 
-    for (std::size_t i = 0; i < n; ++i)
-        for (std::size_t k = 0; k < m; ++k) {
-            const T value = a[i * m + k];
-            for (std::size_t j = 0; j < p; ++j)
-                r[i * p + j] += value * b[k * p + j];
-        }
+    asMatrix(result).noalias() = asMatrix(*this) * asMatrix(other);
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::transposedMatmul(const Tensor &other) const
+{
+    if (rows() != other.rows())
+        throw std::invalid_argument("transposedMatmul: shapes " + shapeToString(_shape) + " and "
+            + shapeToString(other._shape) + " are not compatible");
+    Tensor result({cols(), other.cols()});
+
+    asMatrix(result).noalias() = asMatrix(*this).transpose() * asMatrix(other);
+    return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::matmulTransposed(const Tensor &other) const
+{
+    if (cols() != other.cols())
+        throw std::invalid_argument("matmulTransposed: shapes " + shapeToString(_shape) + " and "
+            + shapeToString(other._shape) + " are not compatible");
+    Tensor result({rows(), other.rows()});
+
+    asMatrix(result).noalias() = asMatrix(*this) * asMatrix(other).transpose();
     return result;
 }
 

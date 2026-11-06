@@ -27,9 +27,9 @@ Tensor<T> Dense<T>::forward(const Tensor<T> &input, bool training)
 template <typename T>
 Tensor<T> Dense<T>::backward(const Tensor<T> &gradOutput)
 {
-    _weightsGrad = _input.transpose().matmul(gradOutput);
+    _weightsGrad = _input.transposedMatmul(gradOutput);
     _biasGrad = gradOutput.sumRows();
-    return gradOutput.matmul(_weights.transpose());
+    return gradOutput.matmulTransposed(_weights);
 }
 
 template <typename T>

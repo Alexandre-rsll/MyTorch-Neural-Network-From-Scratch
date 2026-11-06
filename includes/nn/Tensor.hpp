@@ -33,6 +33,8 @@ namespace mytorch {
             T at(std::size_t row, std::size_t col) const { return _data[row * cols() + col]; }
 
             Tensor matmul(const Tensor &other) const;
+            Tensor transposedMatmul(const Tensor &other) const;
+            Tensor matmulTransposed(const Tensor &other) const;
             Tensor transpose() const;
             Tensor addRowVector(const Tensor &bias) const;
             Tensor sumRows() const;
