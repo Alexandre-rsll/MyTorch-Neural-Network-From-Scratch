@@ -17,9 +17,10 @@ Dense<T>::Dense(std::size_t inputs, std::size_t outputs)
 }
 
 template <typename T>
-Tensor<T> Dense<T>::forward(const Tensor<T> &input, bool)
+Tensor<T> Dense<T>::forward(const Tensor<T> &input, bool training)
 {
-    _input = input;
+    if (training)
+        _input = input;
     return input.matmul(_weights).addRowVector(_bias);
 }
 

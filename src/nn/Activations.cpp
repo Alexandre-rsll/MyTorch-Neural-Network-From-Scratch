@@ -12,9 +12,10 @@
 namespace mytorch {
 
 template <typename T>
-Tensor<T> ReLU<T>::forward(const Tensor<T> &input, bool)
+Tensor<T> ReLU<T>::forward(const Tensor<T> &input, bool training)
 {
-    _input = input;
+    if (training)
+        _input = input;
     Tensor<T> output = input;
 
     for (std::size_t i = 0; i < output.size(); ++i)
@@ -34,9 +35,10 @@ Tensor<T> ReLU<T>::backward(const Tensor<T> &gradOutput)
 }
 
 template <typename T>
-Tensor<T> LeakyReLU<T>::forward(const Tensor<T> &input, bool)
+Tensor<T> LeakyReLU<T>::forward(const Tensor<T> &input, bool training)
 {
-    _input = input;
+    if (training)
+        _input = input;
     Tensor<T> output = input;
 
     for (std::size_t i = 0; i < output.size(); ++i)
@@ -56,13 +58,14 @@ Tensor<T> LeakyReLU<T>::backward(const Tensor<T> &gradOutput)
 }
 
 template <typename T>
-Tensor<T> Tanh<T>::forward(const Tensor<T> &input, bool)
+Tensor<T> Tanh<T>::forward(const Tensor<T> &input, bool training)
 {
     Tensor<T> output = input;
 
     for (std::size_t i = 0; i < output.size(); ++i)
         output[i] = std::tanh(output[i]);
-    _output = output;
+    if (training)
+        _output = output;
     return output;
 }
 
@@ -77,7 +80,7 @@ Tensor<T> Tanh<T>::backward(const Tensor<T> &gradOutput)
 }
 
 template <typename T>
-Tensor<T> Sigmoid<T>::forward(const Tensor<T> &input, bool)
+Tensor<T> Sigmoid<T>::forward(const Tensor<T> &input, bool training)
 {
     Tensor<T> output = input;
 
@@ -89,7 +92,8 @@ Tensor<T> Sigmoid<T>::forward(const Tensor<T> &input, bool)
             output[i] = e / (T(1) + e);
         }
     }
-    _output = output;
+    if (training)
+        _output = output;
     return output;
 }
 
