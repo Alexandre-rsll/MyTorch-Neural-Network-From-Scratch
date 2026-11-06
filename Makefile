@@ -6,7 +6,8 @@
 ##
 
 CXX			=	g++
-CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes
+ARCH		?=
+CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem lib/eigen -DEIGEN_MPL2_ONLY $(ARCH)
 
 ANALYZER	=	my_torch_analyzer
 GENERATOR	=	my_torch_generator
@@ -21,6 +22,14 @@ COMMON_SRC	=	src/parsing/StringUtils.cpp		\
 
 ANALYZER_SRC	=	src/analyzer/main.cpp
 GENERATOR_SRC	=	src/generator/main.cpp
+
+NN_SRC		=	src/nn/Tensor.cpp			\
+				src/nn/Dense.cpp			\
+				src/nn/Activations.cpp		\
+				src/nn/Init.cpp				\
+				src/nn/SoftmaxCrossEntropy.cpp	\
+				src/nn/SGD.cpp				\
+				src/nn/Network.cpp
 
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)
