@@ -18,7 +18,7 @@ namespace mytorch {
             Tensor<T> backward() const override;
 
         private:
-            static Tensor<T> softmax(const Tensor<T> &logits);
+            static Tensor<T> softmax(const Tensor<T> &logits, const std::vector<T> &maxima);
 
             Tensor<T> _probabilities;
             std::vector<std::size_t> _labels;

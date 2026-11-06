@@ -37,11 +37,13 @@ namespace mytorch {
             Tensor addRowVector(const Tensor &bias) const;
             Tensor sumRows() const;
             std::vector<std::size_t> argmaxRows() const;
+            std::vector<T> maxRows() const;
 
             Tensor operator+(const Tensor &other) const;
             Tensor operator-(const Tensor &other) const;
             Tensor operator*(const Tensor &other) const;
             Tensor operator*(T scalar) const;
+            Tensor operator/(T scalar) const;
 
         private:
             void requireSameShape(const Tensor &other, const char *operation) const;

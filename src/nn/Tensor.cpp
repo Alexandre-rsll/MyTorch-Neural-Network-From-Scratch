@@ -153,6 +153,23 @@ std::vector<std::size_t> Tensor<T>::argmaxRows() const
 }
 
 template <typename T>
+std::vector<T> Tensor<T>::maxRows() const
+{
+    const std::size_t n = rows();
+    const std::size_t m = cols();
+    std::vector<T> best(n);
+    const T *a = this->data();
+
+    for (std::size_t i = 0; i < n; ++i) {
+        best[i] = a[i * m];
+        for (std::size_t j = 1; j < m; ++j)
+            if (a[i * m + j] > best[i])
+                best[i] = a[i * m + j];
+    }
+    return best;
+}
+
+template <typename T>
 void Tensor<T>::requireSameShape(const Tensor &other, const char *operation) const
 {
     if (_shape != other._shape)
@@ -201,6 +218,14 @@ Tensor<T> Tensor<T>::operator*(T scalar) const
     for (std::size_t i = 0; i < result.size(); ++i)
         result[i] *= scalar;
     return result;
+}
+
+template <typename T>
+Tensor<T> Tensor<T>::operator/(T scalar) const
+{
+    if (scalar == T(0))
+        throw std::invalid_argument("operator/: division by zero");
+    return *this * (T(1) / scalar);
 }
 
 template class Tensor<float>;
