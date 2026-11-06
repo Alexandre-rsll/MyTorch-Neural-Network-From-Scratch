@@ -72,13 +72,19 @@ Tensor<T> Tensor<T>::matmul(const Tensor &other) const
     if (cols() != other.rows())
         throw std::invalid_argument("matmul: shapes " + shapeToString(_shape) + " and "
             + shapeToString(other._shape) + " are not compatible");
-    Tensor result({rows(), other.cols()});
+    const std::size_t n = rows();
+    const std::size_t m = cols();
+    const std::size_t p = other.cols();
+    Tensor result({n, p});
+    const T *a = this->data();
+    const T *b = other.data();
+    T *r = result.data();
 
-    for (std::size_t i = 0; i < rows(); ++i)
-        for (std::size_t k = 0; k < cols(); ++k) {
-            const T value = this->at(i, k);
-            for (std::size_t j = 0; j < other.cols(); ++j)
-                result.at(i, j) += value * other.at(k, j);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t k = 0; k < m; ++k) {
+            const T value = a[i * m + k];
+            for (std::size_t j = 0; j < p; ++j)
+                r[i * p + j] += value * b[k * p + j];
         }
     return result;
 }
@@ -86,11 +92,15 @@ Tensor<T> Tensor<T>::matmul(const Tensor &other) const
 template <typename T>
 Tensor<T> Tensor<T>::transpose() const
 {
-    Tensor result({cols(), rows()});
+    const std::size_t n = rows();
+    const std::size_t m = cols();
+    Tensor result({m, n});
+    const T *a = this->data();
+    T *r = result.data();
 
-    for (std::size_t i = 0; i < rows(); ++i)
-        for (std::size_t j = 0; j < cols(); ++j)
-            result.at(j, i) = this->at(i, j);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < m; ++j)
+            r[j * n + i] = a[i * m + j];
     return result;
 }
 
@@ -100,33 +110,44 @@ Tensor<T> Tensor<T>::addRowVector(const Tensor &bias) const
     if (bias.rows() != 1 || bias.cols() != cols())
         throw std::invalid_argument("addRowVector: bias of shape " + shapeToString(bias._shape)
             + " does not fit tensor of shape " + shapeToString(_shape));
+    const std::size_t n = rows();
+    const std::size_t m = cols();
     Tensor result = *this;
+    const T *b = bias.data();
+    T *r = result.data();
 
-    for (std::size_t i = 0; i < rows(); ++i)
-        for (std::size_t j = 0; j < cols(); ++j)
-            result.at(i, j) += bias[j];
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < m; ++j)
+            r[i * m + j] += b[j];
     return result;
 }
 
 template <typename T>
 Tensor<T> Tensor<T>::sumRows() const
 {
-    Tensor result({1, cols()});
+    const std::size_t n = rows();
+    const std::size_t m = cols();
+    Tensor result({1, m});
+    const T *a = this->data();
+    T *r = result.data();
 
-    for (std::size_t i = 0; i < rows(); ++i)
-        for (std::size_t j = 0; j < cols(); ++j)
-            result[j] += this->at(i, j);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < m; ++j)
+            r[j] += a[i * m + j];
     return result;
 }
 
 template <typename T>
 std::vector<std::size_t> Tensor<T>::argmaxRows() const
 {
-    std::vector<std::size_t> best(rows(), 0);
+    const std::size_t n = rows();
+    const std::size_t m = cols();
+    std::vector<std::size_t> best(n, 0);
+    const T *a = this->data();
 
-    for (std::size_t i = 0; i < rows(); ++i)
-        for (std::size_t j = 1; j < cols(); ++j)
-            if (this->at(i, j) > this->at(i, best[i]))
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 1; j < m; ++j)
+            if (a[i * m + j] > a[i * m + best[i]])
                 best[i] = j;
     return best;
 }
