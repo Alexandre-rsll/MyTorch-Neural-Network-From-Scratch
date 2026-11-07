@@ -37,6 +37,14 @@ void SGD<T>::step(const std::vector<Param<T>> &params)
     }
 }
 
+template <typename T>
+void SGD<T>::setLearningRate(T learningRate)
+{
+    if (!(learningRate > T(0)))
+        throw std::invalid_argument("SGD: learning rate must be positive, got " + std::to_string(learningRate));
+    _learningRate = learningRate;
+}
+
 template class SGD<float>;
 template class SGD<double>;
 

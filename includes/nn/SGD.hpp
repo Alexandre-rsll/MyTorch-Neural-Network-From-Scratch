@@ -18,7 +18,8 @@ namespace mytorch {
 
             void step(const std::vector<Param<T>> &params) override;
 
-            T learningRate() const { return _learningRate; }
+            T learningRate() const override { return _learningRate; }
+            void setLearningRate(T learningRate) override;
             T l2() const { return _l2; }
 
         private:
