@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <random>
 #include <stdexcept>
@@ -91,6 +92,7 @@ template <typename T>
 void Trainer<T>::logEpoch(std::size_t epoch, const EpochStats &stats, double seconds)
 {
     _log << std::fixed << std::setprecision(4) << "epoch " << epoch << "/" << _config.epochs
+        << " - lr " << std::setprecision(6) << stats.learningRate << std::setprecision(4)
         << " - loss " << stats.loss << " - val_loss " << stats.valLoss
         << " - val_acc " << stats.valAccuracy << " - " << std::setprecision(1) << seconds << "s" << std::endl;
 }
@@ -112,6 +114,8 @@ std::vector<EpochStats> Trainer<T>::fit(const std::vector<std::size_t> &labels, 
         std::shuffle(order.begin(), order.end(), rng);
 
         EpochStats stats;
+        stats.learningRate = _config.learningRate * std::pow(_config.lrDecay, static_cast<double>(epoch - 1));
+        _optimizer.setLearningRate(static_cast<T>(stats.learningRate));
         stats.loss = trainEpoch(labels, buildBatch, order);
         const Evaluation validation = evaluate(labels, buildBatch, validationIndices);
         stats.valLoss = validation.loss;
