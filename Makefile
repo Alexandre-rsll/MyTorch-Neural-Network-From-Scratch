@@ -34,17 +34,18 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)
 GENERATOR_OBJ	=	$(GENERATOR_SRC:.cpp=.o)
+NN_OBJ			=	$(NN_SRC:.cpp=.o)
 
 all: $(ANALYZER) $(GENERATOR)
 
-$(ANALYZER): $(COMMON_OBJ) $(ANALYZER_OBJ)
+$(ANALYZER): $(COMMON_OBJ) $(NN_OBJ) $(ANALYZER_OBJ)
 	$(CXX) -o $@ $^
 
-$(GENERATOR): $(COMMON_OBJ) $(GENERATOR_OBJ)
+$(GENERATOR): $(COMMON_OBJ) $(NN_OBJ) $(GENERATOR_OBJ)
 	$(CXX) -o $@ $^
 
 clean:
-	rm -f $(COMMON_OBJ) $(ANALYZER_OBJ) $(GENERATOR_OBJ)
+	rm -f $(COMMON_OBJ) $(NN_OBJ) $(ANALYZER_OBJ) $(GENERATOR_OBJ)
 
 fclean: clean
 	rm -f $(ANALYZER) $(GENERATOR)
