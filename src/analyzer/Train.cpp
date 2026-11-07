@@ -8,7 +8,7 @@
 #include "analyzer/Batch.hpp"
 #include "analyzer/Train.hpp"
 #include "nn/NetworkIO.hpp"
-#include "nn/SGD.hpp"
+#include "nn/OptimizerFactory.hpp"
 #include "nn/SoftmaxCrossEntropy.hpp"
 
 #include <algorithm>
@@ -35,6 +35,26 @@ void splitIndices(std::size_t count, const NetworkConfig &config,
     train.assign(order.begin() + static_cast<std::ptrdiff_t>(validationCount), order.end());
 }
 
+std::vector<Scalar> classWeightsFor(const NetworkConfig &config, const std::vector<std::size_t> &labels,
+    const std::vector<std::size_t> &trainIndices)
+{
+    std::vector<std::size_t> counts(NB_LABELS, 0);
+    std::vector<Scalar> weights(NB_LABELS, Scalar(1));
+    std::size_t presentClasses = 0;
+
+    if (config.classWeights == ClassWeights::None)
+        return {};
+    for (const std::size_t index : trainIndices)
+        ++counts[labels[index]];
+    for (const std::size_t count : counts)
+        presentClasses += count > 0;
+    for (std::size_t label = 0; label < NB_LABELS; ++label)
+        if (counts[label] > 0)
+            weights[label] = static_cast<Scalar>(trainIndices.size())
+                / static_cast<Scalar>(presentClasses * counts[label]);
+    return weights;
+}
+
 } // namespace
 
 void train(const AnalyzerArgs &args)
@@ -51,9 +71,9 @@ void train(const AnalyzerArgs &args)
     std::cout << "training on " << trainIndices.size() << " positions, validating on "
               << validationIndices.size() << std::endl;
 
-    SGD<Scalar> optimizer(saved.config.learningRate, saved.config.l2);
-    SoftmaxCrossEntropy<Scalar> loss;
-    Trainer<Scalar> trainer(saved.network, loss, optimizer, saved.config, std::cout);
+    const std::unique_ptr<Optimizer<Scalar>> optimizer = makeOptimizer<Scalar>(saved.config);
+    SoftmaxCrossEntropy<Scalar> loss(classWeightsFor(saved.config, labels, trainIndices));
+    Trainer<Scalar> trainer(saved.network, loss, *optimizer, saved.config, std::cout);
 
     trainer.fit(labels, makeInputProvider(samples), trainIndices, validationIndices);
     saveNetwork(args.saveFile, saved.config, saved.network);
