@@ -22,7 +22,8 @@ COMMON_SRC	=	src/parsing/StringUtils.cpp		\
 
 ANALYZER_SRC	=	src/analyzer/main.cpp			\
 				src/analyzer/Batch.cpp			\
-				src/analyzer/Train.cpp
+				src/analyzer/Train.cpp			\
+				src/analyzer/Predict.cpp
 GENERATOR_SRC	=	src/generator/main.cpp
 
 NN_SRC		=	src/nn/Tensor.cpp			\
