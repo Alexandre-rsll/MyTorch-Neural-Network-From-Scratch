@@ -32,7 +32,8 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 				src/nn/Network.cpp			\
 				src/nn/Dropout.cpp			\
 				src/nn/EarlyStopping.cpp	\
-				src/nn/Trainer.cpp
+				src/nn/Trainer.cpp			\
+				src/nn/NetworkIO.cpp
 
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)
