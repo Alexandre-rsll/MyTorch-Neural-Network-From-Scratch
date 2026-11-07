@@ -43,13 +43,10 @@ std::string shapeToString(std::size_t rows, std::size_t cols)
     return "{" + std::to_string(rows) + ", " + std::to_string(cols) + "}";
 }
 
-// Lit l'en-tete jusqu'a WEIGHTS ; la ligne MAGIC devient une ligne vide
-// pour que les numeros de ligne des erreurs de config correspondent au fichier
 bool readHeaderLine(std::istream &in, std::string &line)
 {
     if (!std::getline(in, line))
         return false;
-    // en-tete edite a la main sous Windows
     if (!line.empty() && line.back() == '\r')
         line.pop_back();
     return true;
@@ -107,7 +104,6 @@ SavedNetwork<T> loadNetwork(const std::string &path)
     if (!file)
         throw ParseError("cannot open '" + path + "'");
     const NetworkConfig config = readHeader(file, path);
-    // les poids aleatoires du constructeur sont ecrases juste apres
     std::mt19937 rng(0);
     SavedNetwork<T> saved{config, Network<T>(config, rng)};
 
