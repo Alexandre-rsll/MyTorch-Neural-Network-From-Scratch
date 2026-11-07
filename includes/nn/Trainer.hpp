@@ -30,6 +30,7 @@ namespace mytorch {
     };
 
     struct EpochStats {
+        double learningRate = 0.0;
         double loss = 0.0;
         double valLoss = 0.0;
         double valAccuracy = 0.0;
