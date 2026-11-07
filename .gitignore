@@ -12,3 +12,5 @@ my_torch_generator
 dataset/
 all.txt
 bad.txt
+benchmarks/data/
+benchmarks/runs/
