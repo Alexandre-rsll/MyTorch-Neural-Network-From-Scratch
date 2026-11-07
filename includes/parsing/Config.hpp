@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <istream>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -39,5 +40,8 @@ struct NetworkConfig {
 
 NetworkConfig parseConfig(std::istream &in, const std::string &sourceName);
 NetworkConfig loadConfig(const std::string &path);
+
+// Ecrit la config au format cle=valeur, relisible par parseConfig (utilise par le fichier .nn)
+void writeConfig(std::ostream &out, const NetworkConfig &config);
 
 } // namespace mytorch
