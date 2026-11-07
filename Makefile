@@ -32,6 +32,9 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 				src/nn/Init.cpp				\
 				src/nn/SoftmaxCrossEntropy.cpp	\
 				src/nn/SGD.cpp				\
+				src/nn/Momentum.cpp			\
+				src/nn/Adam.cpp				\
+				src/nn/OptimizerFactory.cpp	\
 				src/nn/Network.cpp			\
 				src/nn/Dropout.cpp			\
 				src/nn/EarlyStopping.cpp	\
