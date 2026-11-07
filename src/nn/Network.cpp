@@ -8,6 +8,7 @@
 #include "nn/Network.hpp"
 #include "nn/Activations.hpp"
 #include "nn/Dense.hpp"
+#include "nn/Dropout.hpp"
 #include "nn/Init.hpp"
 
 #include <stdexcept>
@@ -23,6 +24,12 @@ std::unique_ptr<Layer<T>> makeActivation(Activation activation)
     switch (activation) {
         case Activation::Relu:
             return std::make_unique<ReLU<T>>();
+        case Activation::LeakyRelu:
+            return std::make_unique<LeakyReLU<T>>();
+        case Activation::Tanh:
+            return std::make_unique<Tanh<T>>();
+        case Activation::Sigmoid:
+            return std::make_unique<Sigmoid<T>>();
     }
     throw std::invalid_argument("network: unknown activation");
 }
@@ -39,8 +46,11 @@ Network<T>::Network(const NetworkConfig &config, std::mt19937 &rng)
         auto dense = std::make_unique<Dense<T>>(config.layers[i], config.layers[i + 1]);
         initWeights(dense->weights(), config.weightInit, rng);
         add(std::move(dense));
-        if (i + 2 < config.layers.size())
+        if (i + 2 < config.layers.size()) {
             add(makeActivation<T>(config.hiddenActivation));
+            if (config.dropout > 0.0)
+                add(std::make_unique<Dropout<T>>(static_cast<T>(config.dropout), static_cast<unsigned>(rng())));
+        }
     }
 }
 
