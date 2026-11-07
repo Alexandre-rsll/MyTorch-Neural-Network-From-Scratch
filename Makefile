@@ -29,7 +29,10 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 				src/nn/Init.cpp				\
 				src/nn/SoftmaxCrossEntropy.cpp	\
 				src/nn/SGD.cpp				\
-				src/nn/Network.cpp
+				src/nn/Network.cpp			\
+				src/nn/Dropout.cpp			\
+				src/nn/EarlyStopping.cpp	\
+				src/nn/Trainer.cpp
 
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)
