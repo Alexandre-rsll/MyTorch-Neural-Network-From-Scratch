@@ -53,6 +53,9 @@ const Choices<Activation> &activationChoices()
 {
     static const Choices<Activation> choices = {
         {"relu", Activation::Relu},
+        {"leaky_relu", Activation::LeakyRelu},
+        {"tanh", Activation::Tanh},
+        {"sigmoid", Activation::Sigmoid},
     };
     return choices;
 }
@@ -61,8 +64,37 @@ const Choices<WeightInit> &weightInitChoices()
 {
     static const Choices<WeightInit> choices = {
         {"he", WeightInit::He},
+        {"xavier", WeightInit::Xavier},
+        {"lecun", WeightInit::LeCun},
     };
     return choices;
+}
+
+const Choices<OptimizerType> &optimizerChoices()
+{
+    static const Choices<OptimizerType> choices = {
+        {"sgd", OptimizerType::Sgd},
+        {"momentum", OptimizerType::Momentum},
+        {"adam", OptimizerType::Adam},
+    };
+    return choices;
+}
+
+const Choices<ClassWeights> &classWeightsChoices()
+{
+    static const Choices<ClassWeights> choices = {
+        {"none", ClassWeights::None},
+        {"balanced", ClassWeights::Balanced},
+    };
+    return choices;
+}
+
+double toUnitInterval(std::string_view value, const std::string &key)
+{
+    const double number = toDouble(value, key);
+
+    require(number >= 0.0 && number < 1.0, key + " must be in [0, 1)");
+    return number;
 }
 
 template <typename Enum>
@@ -121,9 +153,22 @@ const std::map<std::string, Setter, std::less<>> &setters()
         {"weight_init", [](NetworkConfig &c, std::string_view v) {
             c.weightInit = toEnum(v, "weight_init", weightInitChoices());
         }},
+        {"optimizer", [](NetworkConfig &c, std::string_view v) {
+            c.optimizer = toEnum(v, "optimizer", optimizerChoices());
+        }},
         {"learning_rate", [](NetworkConfig &c, std::string_view v) {
             c.learningRate = toDouble(v, "learning_rate");
             require(c.learningRate > 0.0, "learning_rate must be > 0");
+        }},
+        {"lr_decay", [](NetworkConfig &c, std::string_view v) {
+            c.lrDecay = toDouble(v, "lr_decay");
+            require(c.lrDecay > 0.0 && c.lrDecay <= 1.0, "lr_decay must be in (0, 1]");
+        }},
+        {"momentum", [](NetworkConfig &c, std::string_view v) { c.momentum = toUnitInterval(v, "momentum"); }},
+        {"beta1", [](NetworkConfig &c, std::string_view v) { c.beta1 = toUnitInterval(v, "beta1"); }},
+        {"beta2", [](NetworkConfig &c, std::string_view v) { c.beta2 = toUnitInterval(v, "beta2"); }},
+        {"class_weights", [](NetworkConfig &c, std::string_view v) {
+            c.classWeights = toEnum(v, "class_weights", classWeightsChoices());
         }},
         {"epochs", [](NetworkConfig &c, std::string_view v) {
             const long long epochs = toInt(v, "epochs");
@@ -139,9 +184,9 @@ const std::map<std::string, Setter, std::less<>> &setters()
             c.l2 = toDouble(v, "l2");
             require(c.l2 >= 0.0, "l2 must be >= 0");
         }},
+        {"dropout", [](NetworkConfig &c, std::string_view v) { c.dropout = toUnitInterval(v, "dropout"); }},
         {"validation_split", [](NetworkConfig &c, std::string_view v) {
-            c.validationSplit = toDouble(v, "validation_split");
-            require(c.validationSplit >= 0.0 && c.validationSplit < 1.0, "validation_split must be in [0, 1)");
+            c.validationSplit = toUnitInterval(v, "validation_split");
         }},
         {"patience", [](NetworkConfig &c, std::string_view v) {
             const long long patience = toInt(v, "patience");
@@ -226,10 +271,17 @@ void writeConfig(std::ostream &out, const NetworkConfig &config)
         out << (i ? "," : "") << config.layers[i];
     out << "\nhidden_activation=" << enumName(config.hiddenActivation, activationChoices())
         << "\nweight_init=" << enumName(config.weightInit, weightInitChoices())
+        << "\noptimizer=" << enumName(config.optimizer, optimizerChoices())
         << "\nlearning_rate=" << formatDouble(config.learningRate)
+        << "\nlr_decay=" << formatDouble(config.lrDecay)
+        << "\nmomentum=" << formatDouble(config.momentum)
+        << "\nbeta1=" << formatDouble(config.beta1)
+        << "\nbeta2=" << formatDouble(config.beta2)
         << "\nepochs=" << config.epochs
         << "\nbatch_size=" << config.batchSize
         << "\nl2=" << formatDouble(config.l2)
+        << "\ndropout=" << formatDouble(config.dropout)
+        << "\nclass_weights=" << enumName(config.classWeights, classWeightsChoices())
         << "\nvalidation_split=" << formatDouble(config.validationSplit)
         << "\npatience=" << config.patience << "\n";
     if (config.seed)
