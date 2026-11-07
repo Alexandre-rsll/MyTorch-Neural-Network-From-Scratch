@@ -1,0 +1,6 @@
+attendu,Nothing,Check White,Check Black,Checkmate White,Checkmate Black,Stalemate
+Nothing,17009,1820,1228,378,290,0
+Check White,2263,5831,0,1273,0,0
+Check Black,2671,1,4248,0,1035,0
+Checkmate White,335,1577,0,4614,0,0
+Checkmate Black,437,0,1160,0,3830,0

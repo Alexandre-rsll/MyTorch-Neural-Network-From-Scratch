@@ -1,0 +1,18 @@
+training on 120000 positions, validating on 30000
+epoch 1/15 - lr 0.001000 - loss 0.9050 - val_loss 0.8319 - val_acc 0.6171 - 10.9s
+epoch 2/15 - lr 0.001000 - loss 0.8217 - val_loss 0.7872 - val_acc 0.6296 - 10.8s
+epoch 3/15 - lr 0.001000 - loss 0.7769 - val_loss 0.7441 - val_acc 0.6495 - 10.7s
+epoch 4/15 - lr 0.001000 - loss 0.7378 - val_loss 0.7098 - val_acc 0.6686 - 10.5s
+epoch 5/15 - lr 0.001000 - loss 0.7096 - val_loss 0.6906 - val_acc 0.6796 - 10.6s
+epoch 6/15 - lr 0.001000 - loss 0.6889 - val_loss 0.6820 - val_acc 0.6837 - 10.2s
+epoch 7/15 - lr 0.001000 - loss 0.6706 - val_loss 0.6620 - val_acc 0.6967 - 10.3s
+epoch 8/15 - lr 0.001000 - loss 0.6561 - val_loss 0.6533 - val_acc 0.7025 - 10.5s
+epoch 9/15 - lr 0.001000 - loss 0.6401 - val_loss 0.6415 - val_acc 0.7061 - 10.3s
+epoch 10/15 - lr 0.001000 - loss 0.6256 - val_loss 0.6329 - val_acc 0.7113 - 10.4s
+epoch 11/15 - lr 0.001000 - loss 0.6136 - val_loss 0.6318 - val_acc 0.7145 - 10.7s
+epoch 12/15 - lr 0.001000 - loss 0.6028 - val_loss 0.6242 - val_acc 0.7201 - 10.6s
+epoch 13/15 - lr 0.001000 - loss 0.5914 - val_loss 0.6197 - val_acc 0.7214 - 10.6s
+epoch 14/15 - lr 0.001000 - loss 0.5799 - val_loss 0.6233 - val_acc 0.7202 - 10.8s
+epoch 15/15 - lr 0.001000 - loss 0.5733 - val_loss 0.6146 - val_acc 0.7251 - 10.5s
+network saved in 'C:\Users\alexa\epitech\G-CNA-501-PAR-5-1-mytorch-14\benchmarks\runs\tanh_dropout_0.2.nn'
+total 158.7s
