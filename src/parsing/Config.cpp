@@ -11,11 +11,13 @@
 #include "parsing/ParseError.hpp"
 #include "parsing/StringUtils.hpp"
 
+#include <charconv>
 #include <fstream>
 #include <functional>
 #include <limits>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -44,8 +46,46 @@ double toDouble(std::string_view value, const std::string &key)
 }
 
 template <typename Enum>
-Enum toEnum(std::string_view value, const std::string &key,
-    const std::vector<std::pair<std::string_view, Enum>> &choices)
+using Choices = std::vector<std::pair<std::string_view, Enum>>;
+
+// Une seule table par enum, partagee par la lecture et l'ecriture de la config
+const Choices<Activation> &activationChoices()
+{
+    static const Choices<Activation> choices = {
+        {"relu", Activation::Relu},
+    };
+    return choices;
+}
+
+const Choices<WeightInit> &weightInitChoices()
+{
+    static const Choices<WeightInit> choices = {
+        {"he", WeightInit::He},
+    };
+    return choices;
+}
+
+template <typename Enum>
+std::string_view enumName(Enum value, const Choices<Enum> &choices)
+{
+    for (const auto &[name, item] : choices) {
+        if (item == value)
+            return name;
+    }
+    throw std::invalid_argument("config: enum value without a name");
+}
+
+// Plus courte ecriture qui redonne exactement le meme double a la relecture
+std::string formatDouble(double value)
+{
+    char buffer[64];
+    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
+
+    return std::string(buffer, result.ptr);
+}
+
+template <typename Enum>
+Enum toEnum(std::string_view value, const std::string &key, const Choices<Enum> &choices)
 {
     std::string allowed;
 
@@ -76,14 +116,10 @@ const std::map<std::string, Setter, std::less<>> &setters()
     static const std::map<std::string, Setter, std::less<>> table = {
         {"layers", [](NetworkConfig &c, std::string_view v) { c.layers = toLayers(v); }},
         {"hidden_activation", [](NetworkConfig &c, std::string_view v) {
-            c.hiddenActivation = toEnum<Activation>(v, "hidden_activation", {
-                {"relu", Activation::Relu},
-            });
+            c.hiddenActivation = toEnum(v, "hidden_activation", activationChoices());
         }},
         {"weight_init", [](NetworkConfig &c, std::string_view v) {
-            c.weightInit = toEnum<WeightInit>(v, "weight_init", {
-                {"he", WeightInit::He},
-            });
+            c.weightInit = toEnum(v, "weight_init", weightInitChoices());
         }},
         {"learning_rate", [](NetworkConfig &c, std::string_view v) {
             c.learningRate = toDouble(v, "learning_rate");
@@ -181,6 +217,23 @@ NetworkConfig loadConfig(const std::string &path)
     if (!file)
         throw ParseError("cannot open '" + path + "'");
     return parseConfig(file, path);
+}
+
+void writeConfig(std::ostream &out, const NetworkConfig &config)
+{
+    out << "layers=";
+    for (std::size_t i = 0; i < config.layers.size(); ++i)
+        out << (i ? "," : "") << config.layers[i];
+    out << "\nhidden_activation=" << enumName(config.hiddenActivation, activationChoices())
+        << "\nweight_init=" << enumName(config.weightInit, weightInitChoices())
+        << "\nlearning_rate=" << formatDouble(config.learningRate)
+        << "\nepochs=" << config.epochs
+        << "\nbatch_size=" << config.batchSize
+        << "\nl2=" << formatDouble(config.l2)
+        << "\nvalidation_split=" << formatDouble(config.validationSplit)
+        << "\npatience=" << config.patience << "\n";
+    if (config.seed)
+        out << "seed=" << *config.seed << "\n";
 }
 
 } // namespace mytorch
