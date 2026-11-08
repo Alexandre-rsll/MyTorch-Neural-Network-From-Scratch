@@ -20,7 +20,10 @@ COMMON_SRC	=	src/parsing/StringUtils.cpp		\
 				src/parsing/AnalyzerArgs.cpp	\
 				src/parsing/GeneratorArgs.cpp
 
-ANALYZER_SRC	=	src/analyzer/main.cpp
+ANALYZER_SRC	=	src/analyzer/main.cpp			\
+				src/analyzer/Batch.cpp			\
+				src/analyzer/Train.cpp			\
+				src/analyzer/Predict.cpp
 GENERATOR_SRC	=	src/generator/main.cpp
 
 NN_SRC		=	src/nn/Tensor.cpp			\
@@ -29,10 +32,14 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 				src/nn/Init.cpp				\
 				src/nn/SoftmaxCrossEntropy.cpp	\
 				src/nn/SGD.cpp				\
+				src/nn/Momentum.cpp			\
+				src/nn/Adam.cpp				\
+				src/nn/OptimizerFactory.cpp	\
 				src/nn/Network.cpp			\
 				src/nn/Dropout.cpp			\
 				src/nn/EarlyStopping.cpp	\
-				src/nn/Trainer.cpp
+				src/nn/Trainer.cpp			\
+				src/nn/NetworkIO.cpp
 
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)

@@ -10,8 +10,24 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace mytorch {
+
+    template <typename T>
+    SoftmaxCrossEntropy<T>::SoftmaxCrossEntropy(std::vector<T> classWeights)
+        : _classWeights(std::move(classWeights))
+    {
+        for (const T weight : _classWeights)
+            if (!(weight >= T(0)))
+                throw std::invalid_argument("loss: class weights must be non-negative");
+    }
+
+    template <typename T>
+    T SoftmaxCrossEntropy<T>::weightOf(std::size_t label) const
+    {
+        return _classWeights.empty() ? T(1) : _classWeights[label];
+    }
 
     template <typename T>
     Tensor<T> SoftmaxCrossEntropy<T>::softmax(const Tensor<T> &logits, const std::vector<T> &maxima)
@@ -43,6 +59,9 @@ namespace mytorch {
         if (labels.size() != n)
             throw std::invalid_argument("loss: " + std::to_string(labels.size()) + " labels for a batch of "
                 + std::to_string(n));
+        if (!_classWeights.empty() && _classWeights.size() != m)
+            throw std::invalid_argument("loss: " + std::to_string(_classWeights.size()) + " class weights for "
+                + std::to_string(m) + " classes");
         for (const std::size_t label : labels)
             if (label >= m)
                 throw std::invalid_argument("loss: label " + std::to_string(label) + " out of range for "
@@ -57,7 +76,7 @@ namespace mytorch {
             T sum = T(0);
             for (std::size_t j = 0; j < m; ++j)
                 sum += std::exp(z[j] - maxima[i]);
-            total += std::log(sum) - (z[labels[i]] - maxima[i]);
+            total += weightOf(labels[i]) * (std::log(sum) - (z[labels[i]] - maxima[i]));
         }
         return total / static_cast<T>(n);
     }
@@ -69,8 +88,13 @@ namespace mytorch {
         const std::size_t m = _probabilities.cols();
         Tensor<T> grad = _probabilities;
 
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
+            const T weight = weightOf(_labels[i]);
+
             grad[i * m + _labels[i]] -= T(1);
+            for (std::size_t j = 0; j < m; ++j)
+                grad[i * m + j] *= weight;
+        }
         return grad / static_cast<T>(n);
     }
 

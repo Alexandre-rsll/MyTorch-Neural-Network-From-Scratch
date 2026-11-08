@@ -19,6 +19,8 @@ namespace mytorch {
             virtual ~Optimizer() = default;
 
             virtual void step(const std::vector<Param<T>> &params) = 0;
+            virtual T learningRate() const = 0;
+            virtual void setLearningRate(T learningRate) = 0;
     };
 
 }
