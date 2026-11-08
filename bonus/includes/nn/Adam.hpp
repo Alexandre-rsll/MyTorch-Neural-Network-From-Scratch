@@ -24,6 +24,8 @@ namespace mytorch {
             void setLearningRate(T learningRate) override;
 
         private:
+            static constexpr std::size_t _minParallelSize = 10000;
+
             T _learningRate;
             T _beta1;
             T _beta2;
