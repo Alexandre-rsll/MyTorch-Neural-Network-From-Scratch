@@ -48,6 +48,13 @@ namespace mytorch {
             Tensor operator/(T scalar) const;
 
         private:
+            static constexpr std::ptrdiff_t _minParallelWork = 64 * 128 * 6;
+            // Les blocs de colonnes sont des multiples de 8 pour garder les instructions SIMD pleines
+            static constexpr std::ptrdiff_t _columnAlign = 8;
+
+            template <typename Result, typename Lhs, typename Rhs>
+            static void parallelProduct(Result result, const Lhs &lhs, const Rhs &rhs);
+
             void requireSameShape(const Tensor &other, const char *operation) const;
 
             std::vector<std::size_t> _shape;
