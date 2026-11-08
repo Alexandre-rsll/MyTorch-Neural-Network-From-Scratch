@@ -271,7 +271,7 @@ Limite de la méthode : un seul seed par run. Des écarts de moins d'environ 0,5
 
 ## Réseau final
 
-Le réseau [`my_torch_network.nn`](my_torch_network.nn) est créé à partir de [`configs/my_torch_network.conf`](configs/my_torch_network.conf). C'est la baseline avec `hidden_activation = tanh` et `dropout = 0.2`, jusqu'à 30 epochs.
+Le réseau [`my_torch_network.nn`](my_torch_network.nn) est créé à partir de [`configs/final_network.conf`](configs/final_network.conf). C'est la baseline avec `hidden_activation = tanh` et `dropout = 0.2`, jusqu'à 30 epochs.
 
 Il est entraîné sur les 672 919 positions hors test : 605 718 pour l'entraînement et 67 301 pour la validation. L'entraînement dure 30 epochs, à environ 47 s par epoch, soit 24 minutes.
 
@@ -305,11 +305,11 @@ python -m venv .venv && .venv/bin/pip install -r benchmarks/requirements.txt
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace benchmarks/benchmarks.ipynb
 ```
 
-Le notebook recrée les fichiers de données (`benchmarks/data/`, à partir de `dataset/` avec un seed fixe), relance les runs qui n'ont pas de log dans `benchmarks/results/`, puis entraîne `my_torch_network.nn` avec [`configs/my_torch_network.conf`](configs/my_torch_network.conf). Sans le notebook :
+Le notebook recrée les fichiers de données (`benchmarks/data/`, à partir de `dataset/` avec un seed fixe), relance les runs qui n'ont pas de log dans `benchmarks/results/`, puis entraîne `my_torch_network.nn` avec [`configs/final_network.conf`](configs/final_network.conf). Sans le notebook :
 
 ```bash
-./my_torch_generator configs/my_torch_network.conf 1
-./my_torch_analyzer --train --save my_torch_network.nn my_torch_network_1.nn benchmarks/data/full_train.txt
+./my_torch_generator configs/final_network.conf 1
+./my_torch_analyzer --train --save my_torch_network.nn final_network_1.nn benchmarks/data/full_train.txt
 ```
 
 ## Auteurs
