@@ -1,0 +1,13 @@
+training on 120000 positions, validating on 30000
+epoch 1/10 - lr 0.001000 - loss 0.9342 - val_loss 0.7914 - val_acc 0.6305 - 10.2s
+epoch 2/10 - lr 0.001000 - loss 0.7750 - val_loss 0.7237 - val_acc 0.6588 - 10.1s
+epoch 3/10 - lr 0.001000 - loss 0.7050 - val_loss 0.6798 - val_acc 0.6829 - 9.9s
+epoch 4/10 - lr 0.001000 - loss 0.6488 - val_loss 0.6557 - val_acc 0.6965 - 10.4s
+epoch 5/10 - lr 0.001000 - loss 0.6009 - val_loss 0.6370 - val_acc 0.7074 - 10.2s
+epoch 6/10 - lr 0.001000 - loss 0.5656 - val_loss 0.6323 - val_acc 0.7121 - 10.3s
+epoch 7/10 - lr 0.001000 - loss 0.5327 - val_loss 0.6237 - val_acc 0.7185 - 10.2s
+epoch 8/10 - lr 0.001000 - loss 0.5081 - val_loss 0.6203 - val_acc 0.7211 - 10.2s
+epoch 9/10 - lr 0.001000 - loss 0.4854 - val_loss 0.6221 - val_acc 0.7238 - 10.0s
+epoch 10/10 - lr 0.001000 - loss 0.4648 - val_loss 0.6253 - val_acc 0.7267 - 9.8s
+network saved in 'C:\Users\alexa\epitech\G-CNA-501-PAR-5-1-mytorch-14\benchmarks\runs\dropout_0.4.nn'
+total 101.4s
