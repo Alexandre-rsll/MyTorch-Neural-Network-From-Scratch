@@ -37,7 +37,9 @@ make clean  # supprime les .o
 make fclean # supprime les .o et les binaires
 ```
 
-Il faut `g++` en **C++20**. Le code compile avec `-Wall -Wextra -Werror`.
+Il faut `g++` en **C++20**. Le code compile avec `-Wall -Wextra -Werror -O3 -fno-math-errno`. `-fno-math-errno` permet au compilateur de vectoriser la boucle d'Adam, qui appelle `sqrt` : elle passe de 9,6 ms à 2,7 ms par batch.
+
+Pour entraîner plus vite sur sa propre machine : `make re ARCH=-march=native` (instructions AVX du processeur). Le `.nn` produit reste lisible partout.
 
 La seule dépendance est **Eigen** (dans `lib/eigen/`, headers uniquement, licence MPL2). Elle sert **uniquement aux multiplications de matrices** dans `Tensor`. Tout le réseau est codé dans le projet : couches, activations, rétropropagation, loss, optimizers, entraînement, sauvegarde.
 
@@ -74,7 +76,7 @@ Chaque réseau reçoit son propre seed (`seed`, `seed + 1`, …, ou un seed alé
 En mode `--train`, chaque epoch est affichée :
 
 ```
-training on 120000 positions, validating on 30000
+training on 480000 positions (120000 from the file), validating on 30000
 epoch 1/10 - lr 0.001000 - loss 0.8342 - val_loss 0.7548 - val_acc 0.6675 - 9.1s
 ...
 network saved in 'trained.nn'
@@ -88,7 +90,8 @@ Format `clé = valeur`, `#` pour les commentaires. Seule `layers` est obligatoir
 
 | Clé | Défaut | Valeurs | Rôle |
 |---|---|---|---|
-| `layers` | **obligatoire** | `781, …, 6` | tailles des couches. L'entrée fait 781 (encodage FEN), la sortie 6 (un neurone par label) |
+| `encoding` | `onehot` | `onehot`, `king_relative` | encodage des positions (voir [Choix de conception](#choix-de-conception)) |
+| `layers` | **obligatoire** | `781, …, 6` ou `6181, …, 6` | tailles des couches. L'entrée fait la taille de l'encodage (781 ou 6181), la sortie 6 (un neurone par label) |
 | `hidden_activation` | `relu` | `relu`, `leaky_relu`, `tanh`, `sigmoid` | activation des couches cachées (la sortie est toujours un softmax) |
 | `weight_init` | `he` | `he`, `xavier`, `lecun` | initialisation des poids, loi normale centrée d'écart-type √(2/n_in), √(2/(n_in+n_out)) ou √(1/n_in) |
 | `optimizer` | `sgd` | `sgd`, `momentum`, `adam` | algorithme de descente de gradient |
@@ -98,8 +101,10 @@ Format `clé = valeur`, `#` pour les commentaires. Seule `layers` est obligatoir
 | `beta1`, `beta2` | `0.9`, `0.999` | [0, 1) | moyennes mobiles de l'optimizer `adam` |
 | `epochs` | `20` | ≥ 1 | nombre maximal d'epochs |
 | `batch_size` | `64` | ≥ 1 | taille des mini-batchs |
-| `l2` | `0` | ≥ 0 | régularisation L2 (weight decay) |
+| `l2` | `0` | ≥ 0 | régularisation L2, ajoutée au gradient |
+| `weight_decay` | `0` | ≥ 0 | weight decay découplé d'`adam` (AdamW) : chaque poids est réduit de `learning_rate × weight_decay × poids` à chaque pas |
 | `dropout` | `0` | [0, 1) | proportion de neurones éteints après chaque couche cachée, à l'entraînement seulement |
+| `augment` | `none` | `none` ou liste de `color_flip`, `mirror_files` | ajoute à l'entraînement les positions symétriques (couleurs inversées, colonnes en miroir) |
 | `class_weights` | `none` | `none`, `balanced` | `balanced` pondère la loss par l'inverse de la fréquence de chaque classe |
 | `validation_split` | `0.2` | [0, 1) | part des positions gardée pour la validation |
 | `patience` | `5` | ≥ 0 | early stopping : arrêt après `patience` epochs sans amélioration de la val_loss (0 = désactivé) |
@@ -111,7 +116,8 @@ Exemple complet : [`configs/basic_network.conf`](configs/basic_network.conf).
 
 ```
 MY_TORCH_NETWORK 1
-layers=781,256,128,6
+encoding=king_relative
+layers=6181,1024,128,6
 hidden_activation=relu
 optimizer=adam
 learning_rate=0.001
@@ -122,9 +128,9 @@ WEIGHTS
 ```
 
 - **Un en-tête texte** : la version du format, puis la config complète, relue avec le même parser que les `.conf`. L'analyzer n'a que `LOADFILE` : c'est là qu'il retrouve l'architecture et tous les hyperparamètres d'entraînement.
-- **Les poids en binaire** : pour chaque paramètre, `rows` et `cols` (uint64) puis `rows × cols` doubles. C'est exact au bit près et compact (1,9 Mo pour 781-256-128-6, contre environ 5 Mo en texte).
+- **Les poids en binaire** : pour chaque paramètre, `rows` et `cols` (uint64) puis `rows × cols` doubles. C'est exact au bit près et compact (1,9 Mo pour 781-256-128-6, 52 Mo pour le réseau final 6181-1024-128-6).
 
-Au chargement, les formes des poids sont comparées aux couches de la config. Un fichier tronqué, incohérent ou suivi de données en trop est refusé.
+Un `.nn` sans clé `encoding` (créé avant son ajout) est lu en `onehot`. Au chargement, les formes des poids sont comparées aux couches de la config. Un fichier tronqué, incohérent ou suivi de données en trop est refusé.
 
 ## Architecture du code
 
@@ -144,7 +150,7 @@ benchmarks/          notebook de benchmarks, configs testées, logs, figures
 | Fichier | Rôle |
 |---|---|
 | `Tensor` | matrice row-major, une ligne par exemple du batch |
-| `Layer`, `Dense`, `Activations`, `Dropout` | couches avec `forward` / `backward` / `params` |
+| `Layer`, `Dense`, `Activations`, `Dropout` | couches avec `forward` / `backward` / `params`. La première `Dense` ne multiplie que les entrées non nulles |
 | `Init` | initialisations He, Xavier, LeCun |
 | `SoftmaxCrossEntropy` | softmax + cross-entropy (pondérable par classe) |
 | `SGD`, `Momentum`, `Adam`, `OptimizerFactory` | optimizers |
@@ -154,7 +160,7 @@ benchmarks/          notebook de benchmarks, configs testées, logs, figures
 
 ## Choix de conception
 
-**Encodage d'entrée (781 valeurs).** Le FEN est transformé en un vecteur de 0 et de 1 :
+**Encodage `onehot` (781 valeurs).** Le FEN est transformé en un vecteur de 0 et de 1 :
 - 768 pour les pièces : un one-hot par type de pièce (12) et par case (64) ;
 - 1 pour le trait ;
 - 4 pour les droits de roque ;
@@ -162,16 +168,27 @@ benchmarks/          notebook de benchmarks, configs testées, logs, figures
 
 Le réseau voit donc directement « quelle pièce est sur quelle case », sans ordre artificiel entre les pièces.
 
+**Encodage `king_relative` (6181 valeurs).** Les 781 valeurs de `onehot`, puis, pour chaque roi, la position de chaque autre pièce **par rapport à ce roi** : 2 rois × 12 types de pièce × 15 × 15 décalages (de −7 à +7 en rangée et en colonne). Un échec, c'est une pièce à un certain décalage du roi : un saut de cavalier, une diagonale, une ligne. En `onehot`, le réseau doit apprendre ce motif séparément pour chacune des 64 cases du roi. En `king_relative`, « tour à +3 sur la même colonne que le roi » est **un seul neurone d'entrée**, où que soit le roi. Aucune règle d'échecs n'est codée : on ne calcule ni les cases attaquées ni les coups légaux, on change seulement le repère des pièces.
+
+**Symétries (`augment`).** Une position et son image par symétrie ont le même statut :
+- `color_flip` : on retourne l'échiquier haut/bas et on échange les couleurs et le trait. `Check White` devient `Check Black`, et inversement ;
+- `mirror_files` : on inverse les colonnes a↔h. Le label ne change pas, les droits de roque sont retirés (ils ne changent rien à un échec ou un mat).
+
+Avec les deux, chaque position d'entraînement en donne 4. Seules les positions d'entraînement sont dupliquées, jamais celles de validation.
+
+**Première couche creuse.** Une entrée `king_relative` contient au plus une centaine de 1 sur 6181 valeurs. La première `Dense` relève les valeurs non nulles du batch et ne multiplie que celles-là, en avant comme pour le gradient des poids. Elle ne calcule pas non plus le gradient de son entrée, qui ne sert à rien. Les calculs se font en `float`.
+
 **Perceptron multicouche + softmax.** Il y a 6 neurones de sortie, un par label. Le softmax donne une probabilité par classe et la cross-entropy la pénalise. Avec les deux ensemble, le gradient de sortie se simplifie en `p − y`, ce qui est stable et simple. Les gradients de toutes les couches et activations sont vérifiés numériquement (gradient check, erreur d'environ 1e-10).
 
 **Contre l'overfitting**, trois mécanismes se combinent :
 - un **set de validation** jamais utilisé pour apprendre ;
 - l'**early stopping**, qui s'arrête quand la val_loss ne progresse plus et **restaure les poids de la meilleure epoch** ;
-- la régularisation par **dropout** et **L2**.
+- la régularisation par **dropout**, **L2** ou **weight decay** ;
+- les **symétries**, qui multiplient par 4 les positions vues à l'entraînement.
 
 Le découpage train/validation utilise le seed du réseau : relancer `--train` sur le même fichier garde la même validation, et le réseau ne s'entraîne jamais dessus.
 
-**Mini-batch et encodage à la volée.** Les 723k positions encodées en `double` pèseraient environ 4,5 Go. Les positions sont donc gardées parsées, et chaque batch est encodé au moment où il est utilisé (environ 0,3 s pour tout le dataset).
+**Mini-batch et encodage à la volée.** Les 2,4 millions de positions d'entraînement (symétries comprises) encodées en `king_relative` pèseraient environ 60 Go. Les positions sont donc gardées parsées, et chaque batch est encodé au moment où il est utilisé.
 
 **Reproductibilité.** Un même `.conf` (avec `seed`) et un même dataset donnent **exactement le même réseau, au bit près**.
 
@@ -186,8 +203,8 @@ Le notebook [`benchmarks/benchmarks.ipynb`](benchmarks/benchmarks.ipynb) (Jupyte
   - **benchmark** : 150 000 positions, dont 120 000 pour l'entraînement et 30 000 pour la validation ;
   - **entraînement final** : tout le reste.
 - **Baseline** : 781-256-128-6, `relu`, init `he`, `adam` à 0.001, batch de 64, 10 epochs au maximum et `patience = 3`.
-- **Recherche coordonnée.** On change **un seul hyperparamètre à la fois** par rapport à la baseline. Tous les runs ont le même seed (42), donc la même initialisation, le même découpage et le même ordre des batchs. Un second tour teste ensuite des **combinaisons** des meilleurs réglages.
-- **24 runs** au total, exécutés par 4 en parallèle en environ 12 minutes.
+- **Recherche coordonnée.** On change **un seul hyperparamètre à la fois** par rapport à la baseline. Tous les runs ont le même seed (42), donc la même initialisation, le même découpage et le même ordre des batchs. Un second tour teste ensuite des **combinaisons** des meilleurs réglages. Un troisième tour (groupe `encodage`) mesure l'encodage `king_relative` et les symétries, seuls puis ensemble.
+- **28 runs** au total, exécutés par 4 en parallèle.
 - **Métriques** : accuracy et macro-F1 sur le test, rappel par classe, temps par epoch. L'early stopping restaure la meilleure epoch : les scores de test sont donc ceux de ces poids-là.
 
 ![Répartition des labels](benchmarks/figures/dataset_distribution.png)
@@ -198,6 +215,10 @@ Le notebook [`benchmarks/benchmarks.ipynb`](benchmarks/benchmarks.ipynb) (Jupyte
 
 | # | Run | Groupe | Changement par rapport à la baseline | Test acc | Macro-F1 | Meilleure epoch | s/epoch |
 |---|---|---|---|---|---|---|---|
+| A | `king_relative_augment` | encodage | encoding=king_relative, layers=6181,256,128,6, augment=color_flip,mirror_files | 88.1 % | 0.854 | 2/5 | 28.8 |
+| B | `final_recipe` | encodage | comme A avec layers=6181,1024,128,6, dropout=0.3, weight_decay=0.01, learning_rate=0.002, batch_size=256 | 87.4 % | 0.849 | 2/5 | 40.5 |
+| C | `king_relative` | encodage | encoding=king_relative, layers=6181,256,128,6 | 84.6 % | 0.817 | 2/5 | 9.3 |
+| D | `augment` | encodage | augment=color_flip,mirror_files | 81.4 % | 0.794 | 5/8 | 2.6 |
 | 1 | `tanh` | activation | hidden_activation=tanh | 72.7 % | 0.705 | 6/9 | 10.0 |
 | 2 | `tanh_dropout_0.2` | combinaison | hidden_activation=tanh, dropout=0.2, epochs=15 | 72.7 % | 0.709 | 15/15 | 10.6 |
 | 3 | `dropout_0.4` | regularization | dropout=0.4 | 72.5 % | 0.710 | 8/10 | 10.1 |
@@ -222,6 +243,8 @@ Le notebook [`benchmarks/benchmarks.ipynb`](benchmarks/benchmarks.ipynb) (Jupyte
 | 22 | `sgd` | optimizer | optimizer=sgd, learning_rate=0.05 | 68.6 % | 0.661 | 10/10 | 8.5 |
 | 23 | `sigmoid` | activation | hidden_activation=sigmoid | 68.3 % | 0.668 | 10/10 | 10.4 |
 | 24 | `balanced` | class_weights | class_weights=balanced | 66.1 % | 0.661 | 2/5 | 9.3 |
+
+Les runs A à D (troisième tour) utilisent la version actuelle du code (`float`, première couche creuse) et tournaient en même temps que deux entraînements complets : leurs temps par epoch ne se comparent pas à ceux des runs 1 à 24, faits avec la première version (`double`).
 
 ### Ce qu'on en retient
 
@@ -265,41 +288,63 @@ Comme l'évaluation se fait sur des positions du même type que le dataset, on g
 - **tanh + dropout 0.2** égale le meilleur score, et sa val_loss baisse **encore** à la 15e epoch.
 - **tanh + dropout 0.4** est trop régularisé et sous-apprend (69,1 %).
 
-C'est tanh + dropout 0.2 qui est retenu pour le réseau final.
+Au deuxième tour, c'est tanh + dropout 0.2 qui était le meilleur, et le premier réseau final (82,8 % sur le test) l'utilisait.
+
+**8. L'encodage et les symétries comptent bien plus que tous les hyperparamètres.** Les deux premiers tours ne gagnent que 2 points sur la baseline. Le troisième en gagne 17 :
+- les **symétries** seules : **81,4 %** (+10,7 points). Le réseau voit 4× plus de positions, et sa val_loss remonte bien plus tard ;
+- **`king_relative`** seul : **84,6 %** (+14 points). L'overfitting reste fort (val_loss au plus bas dès l'epoch 2), parce qu'il y a beaucoup plus de poids pour toujours 120 000 positions ;
+- les **deux ensemble** : **88,1 %** (+17,4 points). Chacun corrige ce que l'autre ne fait pas : l'encodage rend un échec facile à voir, les symétries donnent assez de positions pour que la grande première couche n'apprenne pas par cœur.
+
+La recette du réseau final (B) ne fait pas mieux que A sur 120 000 positions : son réseau 1024-128 et sa régularisation sont faits pour les 2,4 millions de positions de l'entraînement final.
+
+![Encodage et symétries](benchmarks/figures/curves_encodage.png)
 
 Limite de la méthode : un seul seed par run. Des écarts de moins d'environ 0,5 point ne sont pas significatifs. Toutes les courbes d'apprentissage, par groupe, sont dans [`benchmarks/figures/`](benchmarks/figures/).
 
 ## Réseau final
 
-Le réseau [`my_torch_network.nn`](my_torch_network.nn) est créé à partir de [`configs/final_network.conf`](configs/final_network.conf). C'est la baseline avec `hidden_activation = tanh` et `dropout = 0.2`, jusqu'à 30 epochs.
+Le réseau [`my_torch_network.nn`](my_torch_network.nn) est créé à partir de [`configs/final_network.conf`](configs/final_network.conf) :
 
-Il est entraîné sur les 672 919 positions hors test : 605 718 pour l'entraînement et 67 301 pour la validation. L'entraînement dure 30 epochs, à environ 47 s par epoch, soit 24 minutes.
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| `encoding` | `king_relative` | +14 points sur la baseline (tour 3) |
+| `augment` | `color_flip,mirror_files` | +10,7 points seul, +17,4 avec `king_relative` (tour 3) |
+| `layers` | 6181-1024-128-6 | avec 2,4 millions de positions par epoch, un réseau plus large a de quoi apprendre |
+| `hidden_activation` | `relu` | l'activation de la baseline. tanh gagnait 2 points avec l'ancien encodage, mais n'a pas été retesté avec `king_relative` |
+| `dropout` | 0.3 | limite l'apprentissage par cœur de la grande première couche |
+| `optimizer` | `adam`, `weight_decay = 0.01` | Adam est le meilleur optimizer (tour 1). Le weight decay découplé (AdamW) freine la croissance des poids |
+| `learning_rate` | 0.002, `lr_decay = 1` | voir plus bas |
+| `batch_size` | 256 | 4× moins de mises à jour qu'avec 64, compensées par un learning rate 2× plus grand |
+| `epochs`, `patience` | 30, 3 | l'early stopping choisit l'epoch |
+
+Il est entraîné sur les 672 919 positions hors test : 605 718 pour l'entraînement, soit **2 422 872 avec les symétries**, et 67 301 pour la validation, sans symétries. La meilleure val_loss est à l'epoch 15, l'early stopping arrête l'entraînement à l'epoch 18 et restaure les poids de l'epoch 15. Ça prend 36 minutes sur un seul thread, environ 2 minutes par epoch (avec un autre entraînement en parallèle).
 
 | Mesure sur le test (50 000 positions) | Valeur |
 |---|---|
-| **Accuracy** | **82,8 %** |
-| Macro-F1 | 0,810 |
-| Accuracy en validation (dernière epoch) | 82,8 % |
+| **Accuracy** | **96,1 %** (82,8 % pour le premier réseau final) |
+| Macro-F1 | 0,948 |
+| Accuracy en validation (epoch 15) | 96,1 % |
 
 | Classe | Précision | Rappel | F1 |
 |---|---|---|---|
-| Nothing | 0,896 | 0,879 | 0,888 |
-| Check White | 0,784 | 0,771 | 0,777 |
-| Check Black | 0,749 | 0,770 | 0,760 |
-| Checkmate White | 0,784 | 0,854 | 0,818 |
-| Checkmate Black | 0,825 | 0,787 | 0,806 |
+| Nothing | 0,997 | 0,992 | 0,994 |
+| Check White | 0,951 | 0,934 | 0,942 |
+| Check Black | 0,947 | 0,948 | 0,947 |
+| Checkmate White | 0,912 | 0,940 | 0,926 |
+| Checkmate Black | 0,927 | 0,937 | 0,932 |
 
 ![Réseau final](benchmarks/figures/final_network.png)
 
 **Ce qu'on observe :**
-- **Pas d'overfitting.** Avec 4,5× plus de données qu'en benchmark, la val_loss reste **sous** la loss d'entraînement (le dropout n'est actif qu'à l'entraînement) et baisse jusqu'à la dernière epoch. L'early stopping ne s'est jamais déclenché : un entraînement plus long améliorerait encore le score.
-- **Les erreurs restantes sont logiques.** La matrice de confusion montre qu'elles sont surtout entre **échec et mat du même camp** (14 % des `Check White` prédits `Checkmate White`, 19 % des `Checkmate Black` prédits `Check Black`). Il n'y a presque **aucune confusion entre les camps**. Distinguer un échec d'un mat demande de savoir si le roi peut s'échapper, ce qui est le plus difficile à apprendre à partir des seules cases.
+- **Pas d'overfitting.** La val_loss baisse jusqu'à l'epoch 15, puis stagne. L'accuracy en validation (96,1 %) est la même que sur le test, que le réseau n'a jamais vu.
+- **`lr_decay` reste à 1.** Le même réseau avec `lr_decay = 0.9` ([log](benchmarks/results/final_network_lr_decay_0.9.log)) atteint sa meilleure val_loss dès l'epoch 6 et ne fait que **95,2 %** sur le test. Le weight decay est multiplié par le learning rate : quand le learning rate baisse, la régularisation baisse aussi, et le réseau apprend par cœur plus vite (loss d'entraînement de 0,047 contre 0,089 à l'epoch 9).
+- **Les erreurs restantes sont entre échec et mat du même camp.** Sur les 1 932 erreurs, 1 700 (88 %) prennent un échec pour un mat ou l'inverse : 6 % des `Check White` sont prédits `Checkmate White`, 6 % des `Checkmate Black` sont prédits `Check Black`. Il n'y a **aucune confusion entre les camps**. Distinguer un échec d'un mat demande de savoir si le roi peut s'échapper, bloquer ou prendre la pièce qui attaque, ce qui dépend de toute la position.
 - **`Stalemate` n'est jamais prédit**, ce qui est attendu : le dataset n'en contient aucun.
 
 ## Reproduire l'entraînement
 
 ```bash
-make
+make ARCH=-march=native
 python -m venv .venv && .venv/bin/pip install -r benchmarks/requirements.txt
 # dézipper le dataset dans dataset/
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace benchmarks/benchmarks.ipynb
