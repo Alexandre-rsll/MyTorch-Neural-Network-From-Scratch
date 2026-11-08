@@ -89,6 +89,15 @@ const Choices<ClassWeights> &classWeightsChoices()
     return choices;
 }
 
+const Choices<Encoding> &encodingChoices()
+{
+    static const Choices<Encoding> choices = {
+        {"onehot", Encoding::OneHot},
+        {"king_relative", Encoding::KingRelative},
+    };
+    return choices;
+}
+
 double toUnitInterval(std::string_view value, const std::string &key)
 {
     const double number = toDouble(value, key);
@@ -141,11 +150,40 @@ std::vector<std::size_t> toLayers(std::string_view value)
     return layers;
 }
 
+void setAugment(NetworkConfig &config, std::string_view value)
+{
+    if (value == "none")
+        return;
+    for (const auto field : utils::split(value, ',')) {
+        const std::string_view name = utils::trim(field);
+        bool &enabled = name == "color_flip" ? config.augmentColorFlip : config.augmentMirrorFiles;
+
+        require(name == "color_flip" || name == "mirror_files",
+            "augment must be none or a list of color_flip, mirror_files, got '" + std::string(name) + "'");
+        require(!enabled, "augment lists '" + std::string(name) + "' twice");
+        enabled = true;
+    }
+}
+
+std::string augmentToString(const NetworkConfig &config)
+{
+    if (config.augmentColorFlip && config.augmentMirrorFiles)
+        return "color_flip,mirror_files";
+    if (config.augmentColorFlip)
+        return "color_flip";
+    if (config.augmentMirrorFiles)
+        return "mirror_files";
+    return "none";
+}
+
 using Setter = std::function<void(NetworkConfig &, std::string_view)>;
 
 const std::map<std::string, Setter, std::less<>> &setters()
 {
     static const std::map<std::string, Setter, std::less<>> table = {
+        {"encoding", [](NetworkConfig &c, std::string_view v) {
+            c.encoding = toEnum(v, "encoding", encodingChoices());
+        }},
         {"layers", [](NetworkConfig &c, std::string_view v) { c.layers = toLayers(v); }},
         {"hidden_activation", [](NetworkConfig &c, std::string_view v) {
             c.hiddenActivation = toEnum(v, "hidden_activation", activationChoices());
@@ -184,7 +222,12 @@ const std::map<std::string, Setter, std::less<>> &setters()
             c.l2 = toDouble(v, "l2");
             require(c.l2 >= 0.0, "l2 must be >= 0");
         }},
+        {"weight_decay", [](NetworkConfig &c, std::string_view v) {
+            c.weightDecay = toDouble(v, "weight_decay");
+            require(c.weightDecay >= 0.0, "weight_decay must be >= 0");
+        }},
         {"dropout", [](NetworkConfig &c, std::string_view v) { c.dropout = toUnitInterval(v, "dropout"); }},
+        {"augment", setAugment},
         {"validation_split", [](NetworkConfig &c, std::string_view v) {
             c.validationSplit = toUnitInterval(v, "validation_split");
         }},
@@ -206,8 +249,11 @@ void validate(const NetworkConfig &config)
 {
     require(!config.layers.empty(), "missing required key 'layers'");
     require(config.layers.size() >= 2, "layers needs at least an input and an output layer");
-    require(config.layers.front() == FEN_INPUT_SIZE,
-        "the input layer must have " + std::to_string(FEN_INPUT_SIZE) + " neurons (FEN encoding size), got "
+    const std::size_t inputs = encodingSize(config.encoding);
+
+    require(config.layers.front() == inputs,
+        "the input layer must have " + std::to_string(inputs) + " neurons (size of the "
+            + std::string(enumName(config.encoding, encodingChoices())) + " encoding), got "
             + std::to_string(config.layers.front()));
     require(config.layers.back() == NB_LABELS,
         "the output layer must have " + std::to_string(NB_LABELS) + " neurons (one per label), got "
@@ -266,7 +312,7 @@ NetworkConfig loadConfig(const std::string &path)
 
 void writeConfig(std::ostream &out, const NetworkConfig &config)
 {
-    out << "layers=";
+    out << "encoding=" << enumName(config.encoding, encodingChoices()) << "\nlayers=";
     for (std::size_t i = 0; i < config.layers.size(); ++i)
         out << (i ? "," : "") << config.layers[i];
     out << "\nhidden_activation=" << enumName(config.hiddenActivation, activationChoices())
@@ -280,7 +326,9 @@ void writeConfig(std::ostream &out, const NetworkConfig &config)
         << "\nepochs=" << config.epochs
         << "\nbatch_size=" << config.batchSize
         << "\nl2=" << formatDouble(config.l2)
+        << "\nweight_decay=" << formatDouble(config.weightDecay)
         << "\ndropout=" << formatDouble(config.dropout)
+        << "\naugment=" << augmentToString(config)
         << "\nclass_weights=" << enumName(config.classWeights, classWeightsChoices())
         << "\nvalidation_split=" << formatDouble(config.validationSplit)
         << "\npatience=" << config.patience << "\n";

@@ -14,11 +14,8 @@
 
 namespace mytorch {
 
-// double car encodeFen ecrit des doubles directement dans le batch
-using Scalar = double;
+using Scalar = float;
 
-// Encode les positions demandees a la volee : tout le dataset encode d'avance prendrait ~4,5 Go.
-// samples doit rester en vie tant que le provider est utilise.
-InputProvider<Scalar> makeInputProvider(const std::vector<Sample> &samples);
+InputProvider<Scalar> makeInputProvider(const std::vector<Sample> &samples, Encoding encoding);
 
 } // namespace mytorch

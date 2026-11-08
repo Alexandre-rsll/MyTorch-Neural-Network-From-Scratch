@@ -1,0 +1,13 @@
+training on 2422872 positions (605718 from the file), validating on 67301
+epoch 1/30 - lr 0.002000 - loss 0.3225 - val_loss 0.2149 - val_acc 0.9096 - 127.0s
+epoch 2/30 - lr 0.001800 - loss 0.2026 - val_loss 0.1713 - val_acc 0.9295 - 163.0s
+epoch 3/30 - lr 0.001620 - loss 0.1535 - val_loss 0.1473 - val_acc 0.9413 - 161.9s
+epoch 4/30 - lr 0.001458 - loss 0.1208 - val_loss 0.1401 - val_acc 0.9447 - 125.4s
+epoch 5/30 - lr 0.001312 - loss 0.0980 - val_loss 0.1360 - val_acc 0.9488 - 132.8s
+epoch 6/30 - lr 0.001181 - loss 0.0799 - val_loss 0.1321 - val_acc 0.9521 - 132.8s
+epoch 7/30 - lr 0.001063 - loss 0.0661 - val_loss 0.1331 - val_acc 0.9539 - 128.8s
+epoch 8/30 - lr 0.000957 - loss 0.0555 - val_loss 0.1359 - val_acc 0.9546 - 128.5s
+epoch 9/30 - lr 0.000861 - loss 0.0468 - val_loss 0.1399 - val_acc 0.9554 - 134.5s
+early stopping: no progress for 3 epochs
+network saved in 'trained.nn'
+total 1235.7s

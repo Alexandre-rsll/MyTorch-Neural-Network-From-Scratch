@@ -41,7 +41,13 @@ enum class ClassWeights {
     Balanced,
 };
 
+enum class Encoding {
+    OneHot,
+    KingRelative,
+};
+
 struct NetworkConfig {
+    Encoding encoding = Encoding::OneHot;
     std::vector<std::size_t> layers;
     Activation hiddenActivation = Activation::Relu;
     WeightInit weightInit = WeightInit::He;
@@ -54,7 +60,10 @@ struct NetworkConfig {
     std::size_t epochs = 20;
     std::size_t batchSize = 64;
     double l2 = 0.0;
+    double weightDecay = 0.0;
     double dropout = 0.0;
+    bool augmentColorFlip = false;
+    bool augmentMirrorFiles = false;
     ClassWeights classWeights = ClassWeights::None;
     double validationSplit = 0.2;
     std::size_t patience = 5;

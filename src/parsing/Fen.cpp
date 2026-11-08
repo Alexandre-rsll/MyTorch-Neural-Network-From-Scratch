@@ -10,6 +10,7 @@
 #include "parsing/StringUtils.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <limits>
 #include <string>
 
@@ -88,6 +89,27 @@ void parseEnPassant(std::string_view text, Fen &fen)
     fen.enPassantFile = text[0] - 'a';
 }
 
+void encodeKingRelative(const Fen &fen, float *out)
+{
+    for (std::size_t king = 0; king < 2; ++king) {
+        const auto found = std::find(fen.board.begin(), fen.board.end(), king == 0 ? 'K' : 'k');
+
+        if (found == fen.board.end())
+            continue;
+        const auto kingSquare = static_cast<std::size_t>(found - fen.board.begin());
+        float *planes = out + king * 12 * KING_CELLS;
+        for (std::size_t square = 0; square < 64; ++square) {
+            const std::size_t piece = PIECES.find(fen.board[square]);
+
+            if (piece == std::string_view::npos || square == kingSquare)
+                continue;
+            const std::size_t rank = square / 8 + 7 - kingSquare / 8;
+            const std::size_t file = square % 8 + 7 - kingSquare % 8;
+            planes[piece * KING_CELLS + rank * KING_SPAN + file] = 1.0f;
+        }
+    }
+}
+
 int parseCounter(std::string_view text, long long minimum, int fallback)
 {
     const auto value = utils::parseInt(text);
@@ -122,26 +144,55 @@ Fen parseFen(std::string_view text)
     return parseFen(std::span<const std::string_view>(fields));
 }
 
-void encodeFen(const Fen &fen, double *out)
+std::size_t encodingSize(Encoding encoding)
 {
-    std::fill(out, out + FEN_INPUT_SIZE, 0.0);
+    return encoding == Encoding::KingRelative ? KING_RELATIVE_INPUT_SIZE : FEN_INPUT_SIZE;
+}
+
+void encodeFen(const Fen &fen, Encoding encoding, float *out)
+{
+    std::fill(out, out + encodingSize(encoding), 0.0f);
     for (std::size_t square = 0; square < 64; ++square) {
         const std::size_t piece = PIECES.find(fen.board[square]);
         if (piece != std::string_view::npos)
-            out[piece * 64 + square] = 1.0;
+            out[piece * 64 + square] = 1.0f;
     }
-    out[FEN_SIDE_INPUT] = fen.whiteToMove ? 1.0 : 0.0;
+    out[FEN_SIDE_INPUT] = fen.whiteToMove ? 1.0f : 0.0f;
     for (std::size_t i = 0; i < 4; ++i)
-        out[FEN_CASTLING_INPUT + i] = fen.castling[i] ? 1.0 : 0.0;
+        out[FEN_CASTLING_INPUT + i] = fen.castling[i] ? 1.0f : 0.0f;
     if (fen.enPassantFile >= 0)
-        out[FEN_EN_PASSANT_INPUT + static_cast<std::size_t>(fen.enPassantFile)] = 1.0;
+        out[FEN_EN_PASSANT_INPUT + static_cast<std::size_t>(fen.enPassantFile)] = 1.0f;
+    if (encoding == Encoding::KingRelative)
+        encodeKingRelative(fen, out + FEN_INPUT_SIZE);
 }
 
-std::vector<double> encodeFen(const Fen &fen)
+Fen flipColors(const Fen &fen)
 {
-    std::vector<double> input(FEN_INPUT_SIZE);
-    encodeFen(fen, input.data());
-    return input;
+    Fen flipped = fen;
+
+    for (std::size_t square = 0; square < 64; ++square) {
+        const char piece = fen.board[square];
+        const char swapped = std::isupper(static_cast<unsigned char>(piece))
+            ? static_cast<char>(std::tolower(static_cast<unsigned char>(piece)))
+            : static_cast<char>(std::toupper(static_cast<unsigned char>(piece)));
+
+        flipped.board[(7 - square / 8) * 8 + square % 8] = swapped;
+    }
+    flipped.whiteToMove = !fen.whiteToMove;
+    flipped.castling = {fen.castling[2], fen.castling[3], fen.castling[0], fen.castling[1]};
+    return flipped;
+}
+
+Fen mirrorFiles(const Fen &fen)
+{
+    Fen mirrored = fen;
+
+    for (std::size_t square = 0; square < 64; ++square)
+        mirrored.board[square / 8 * 8 + 7 - square % 8] = fen.board[square];
+    mirrored.castling.fill(false);
+    if (fen.enPassantFile >= 0)
+        mirrored.enPassantFile = 7 - fen.enPassantFile;
+    return mirrored;
 }
 
 } // namespace mytorch

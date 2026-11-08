@@ -27,7 +27,7 @@ std::unique_ptr<Optimizer<T>> makeOptimizer(const NetworkConfig &config)
             return std::make_unique<Momentum<T>>(learningRate, static_cast<T>(config.momentum), l2);
         case OptimizerType::Adam:
             return std::make_unique<Adam<T>>(learningRate, static_cast<T>(config.beta1),
-                static_cast<T>(config.beta2), l2);
+                static_cast<T>(config.beta2), l2, static_cast<T>(config.weightDecay));
     }
     throw std::invalid_argument("optimizer: unknown optimizer");
 }

@@ -51,4 +51,20 @@ Label labelFromIndex(std::size_t index)
     return static_cast<Label>(index);
 }
 
+Label flipColors(Label label)
+{
+    switch (label) {
+        case Label::CheckWhite:
+            return Label::CheckBlack;
+        case Label::CheckBlack:
+            return Label::CheckWhite;
+        case Label::CheckmateWhite:
+            return Label::CheckmateBlack;
+        case Label::CheckmateBlack:
+            return Label::CheckmateWhite;
+        default:
+            return label;
+    }
+}
+
 } // namespace mytorch

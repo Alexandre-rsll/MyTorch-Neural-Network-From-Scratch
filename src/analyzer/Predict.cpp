@@ -25,7 +25,7 @@ void predict(const AnalyzerArgs &args)
 {
     SavedNetwork<Scalar> saved = loadNetwork<Scalar>(args.loadFile);
     const auto samples = loadChessFile(args.chessFile, false);
-    const InputProvider<Scalar> buildBatch = makeInputProvider(samples);
+    const InputProvider<Scalar> buildBatch = makeInputProvider(samples, saved.config.encoding);
     std::vector<std::size_t> indices;
 
     for (std::size_t start = 0; start < samples.size(); start += PREDICT_BATCH_SIZE) {

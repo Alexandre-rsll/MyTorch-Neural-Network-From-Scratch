@@ -14,8 +14,9 @@
 namespace mytorch {
 
 template <typename T>
-Adam<T>::Adam(T learningRate, T beta1, T beta2, T l2, T epsilon)
-    : _learningRate(learningRate), _beta1(beta1), _beta2(beta2), _l2(l2), _epsilon(epsilon)
+Adam<T>::Adam(T learningRate, T beta1, T beta2, T l2, T weightDecay, T epsilon)
+    : _learningRate(learningRate), _beta1(beta1), _beta2(beta2), _l2(l2), _weightDecay(weightDecay),
+      _epsilon(epsilon)
 {
     setLearningRate(learningRate);
     if (!(beta1 >= T(0) && beta1 < T(1)))
@@ -24,6 +25,8 @@ Adam<T>::Adam(T learningRate, T beta1, T beta2, T l2, T epsilon)
         throw std::invalid_argument("Adam: beta2 must be in [0, 1), got " + std::to_string(beta2));
     if (!(l2 >= T(0)))
         throw std::invalid_argument("Adam: l2 must be non-negative, got " + std::to_string(l2));
+    if (!(weightDecay >= T(0)))
+        throw std::invalid_argument("Adam: weight decay must be non-negative, got " + std::to_string(weightDecay));
     if (!(epsilon > T(0)))
         throw std::invalid_argument("Adam: epsilon must be positive, got " + std::to_string(epsilon));
 }
@@ -49,23 +52,30 @@ void Adam<T>::step(const std::vector<Param<T>> &params)
         }
     }
     ++_steps;
-    const T correction1 = T(1) - std::pow(_beta1, static_cast<T>(_steps));
-    const T correction2 = T(1) - std::pow(_beta2, static_cast<T>(_steps));
+    const T learningRate = _learningRate;
+    const T beta1 = _beta1;
+    const T beta2 = _beta2;
+    const T l2 = _l2;
+    const T weightDecay = _weightDecay;
+    const T epsilon = _epsilon;
+    const T correction1 = T(1) / (T(1) - std::pow(beta1, static_cast<T>(_steps)));
+    const T correction2 = T(1) / (T(1) - std::pow(beta2, static_cast<T>(_steps)));
 
     for (std::size_t p = 0; p < params.size(); ++p) {
-        if (params[p].value->size() != params[p].grad->size() || _firstMoment[p].size() != params[p].value->size())
+        const std::size_t size = params[p].value->size();
+        if (params[p].grad->size() != size || _firstMoment[p].size() != size)
             throw std::invalid_argument("Adam: parameter " + std::to_string(p) + " changed size");
         T *w = params[p].value->data();
         const T *g = params[p].grad->data();
         T *m = _firstMoment[p].data();
         T *v = _secondMoment[p].data();
 
-        for (std::size_t i = 0; i < _firstMoment[p].size(); ++i) {
-            const T gradient = g[i] + _l2 * w[i];
+        for (std::size_t i = 0; i < size; ++i) {
+            const T gradient = g[i] + l2 * w[i];
 
-            m[i] = _beta1 * m[i] + (T(1) - _beta1) * gradient;
-            v[i] = _beta2 * v[i] + (T(1) - _beta2) * gradient * gradient;
-            w[i] -= _learningRate * (m[i] / correction1) / (std::sqrt(v[i] / correction2) + _epsilon);
+            m[i] = beta1 * m[i] + (T(1) - beta1) * gradient;
+            v[i] = beta2 * v[i] + (T(1) - beta2) * gradient * gradient;
+            w[i] -= learningRate * (m[i] * correction1 / (std::sqrt(v[i] * correction2) + epsilon) + weightDecay * w[i]);
         }
     }
 }

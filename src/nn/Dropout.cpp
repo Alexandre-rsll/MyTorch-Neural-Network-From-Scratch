@@ -7,6 +7,7 @@
 
 #include "nn/Dropout.hpp"
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -27,11 +28,11 @@ namespace mytorch {
             return input;
         }
         const T keep = T(1) - _rate;
-        std::bernoulli_distribution kept(static_cast<double>(keep));
+        const auto threshold = static_cast<std::uint64_t>(static_cast<double>(keep) * 4294967296.0);
 
         _mask = Tensor<T>(input.shape());
         for (std::size_t i = 0; i < _mask.size(); ++i)
-            _mask[i] = kept(_rng) ? T(1) / keep : T(0);
+            _mask[i] = _rng() < threshold ? T(1) / keep : T(0);
         return input * _mask;
     }
 
