@@ -1,0 +1,10 @@
+training on 120000 positions, validating on 30000
+epoch 1/10 - lr 0.001000 - loss 0.8439 - val_loss 0.7511 - val_acc 0.6502 - 10.3s
+epoch 2/10 - lr 0.000800 - loss 0.6481 - val_loss 0.6719 - val_acc 0.6894 - 9.7s
+epoch 3/10 - lr 0.000640 - loss 0.5047 - val_loss 0.6604 - val_acc 0.7115 - 9.0s
+epoch 4/10 - lr 0.000512 - loss 0.3780 - val_loss 0.6872 - val_acc 0.7161 - 9.4s
+epoch 5/10 - lr 0.000410 - loss 0.2756 - val_loss 0.7501 - val_acc 0.7211 - 9.1s
+epoch 6/10 - lr 0.000328 - loss 0.1960 - val_loss 0.8347 - val_acc 0.7213 - 9.1s
+early stopping: no progress for 3 epochs
+network saved in 'C:\Users\alexa\epitech\G-CNA-501-PAR-5-1-mytorch-14\benchmarks\runs\lr_decay_0.8.nn'
+total 56.8s

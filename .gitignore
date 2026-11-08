@@ -4,3 +4,13 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .sensai/
+*.o
+my_torch_analyzer
+my_torch_generator
+*.exe
+.idea/
+dataset/
+all.txt
+bad.txt
+benchmarks/data/
+benchmarks/runs/
