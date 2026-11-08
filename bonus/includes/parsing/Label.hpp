@@ -29,5 +29,6 @@ std::optional<Label> parseLabel(std::string_view text);
 std::string_view labelToString(Label label);
 std::size_t labelIndex(Label label);
 Label labelFromIndex(std::size_t index);
+Label flipColors(Label label);
 
 } // namespace mytorch

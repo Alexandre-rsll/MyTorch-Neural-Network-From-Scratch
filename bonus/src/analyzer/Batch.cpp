@@ -9,13 +9,14 @@
 
 namespace mytorch {
 
-InputProvider<Scalar> makeInputProvider(const std::vector<Sample> &samples)
+InputProvider<Scalar> makeInputProvider(const std::vector<Sample> &samples, Encoding encoding)
 {
-    return [&samples](const std::vector<std::size_t> &indices) {
-        Tensor<Scalar> batch({indices.size(), FEN_INPUT_SIZE});
+    return [&samples, encoding](const std::vector<std::size_t> &indices) {
+        const std::size_t width = encodingSize(encoding);
+        Tensor<Scalar> batch({indices.size(), width});
 
         for (std::size_t i = 0; i < indices.size(); ++i)
-            encodeFen(samples[indices[i]].fen, batch.data() + i * FEN_INPUT_SIZE);
+            encodeFen(samples[indices[i]].fen, encoding, batch.data() + i * width);
         return batch;
     };
 }

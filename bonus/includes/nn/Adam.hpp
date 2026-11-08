@@ -17,7 +17,7 @@ namespace mytorch {
     template <typename T>
     class Adam : public Optimizer<T> {
         public:
-            Adam(T learningRate, T beta1, T beta2, T l2 = T(0), T epsilon = T(1e-8));
+            Adam(T learningRate, T beta1, T beta2, T l2 = T(0), T weightDecay = T(0), T epsilon = T(1e-8));
 
             void step(const std::vector<Param<T>> &params) override;
             T learningRate() const override { return _learningRate; }
@@ -30,6 +30,7 @@ namespace mytorch {
             T _beta1;
             T _beta2;
             T _l2;
+            T _weightDecay;
             T _epsilon;
             std::size_t _steps = 0;
             std::vector<std::vector<T>> _firstMoment;
