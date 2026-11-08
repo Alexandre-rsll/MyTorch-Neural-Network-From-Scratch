@@ -66,8 +66,8 @@ std::vector<Sample> loadChessFile(const std::string &path, bool labelRequired)
     }
     if (file.bad())
         throw ParseError("error while reading '" + path + "'");
-    if (samples.empty())
-        throw ParseError("'" + path + "' contains no chessboard");
+    if (samples.empty() && labelRequired)
+        throw ParseError("'" + path + "' contains no chessboard to train on");
     return samples;
 }
 
