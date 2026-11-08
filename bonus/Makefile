@@ -7,7 +7,7 @@
 
 CXX			=	g++
 ARCH		?=
-CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem ../lib/eigen -DEIGEN_MPL2_ONLY $(ARCH) -pthread
+CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O3 -fno-math-errno -Iincludes -isystem ../lib/eigen -DEIGEN_MPL2_ONLY $(ARCH) -pthread
 LDFLAGS		=	-pthread
 
 ANALYZER	=	my_torch_analyzer
