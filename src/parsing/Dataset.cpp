@@ -40,7 +40,7 @@ Sample parseChessLine(std::string_view line, bool labelRequired)
         labelText += tokens[i];
     }
     sample.label = parseLabel(labelText);
-    if (!sample.label)
+    if (!sample.label && labelRequired)
         throw ParseError("unknown expected output '" + labelText + "'");
     return sample;
 }
@@ -71,4 +71,4 @@ std::vector<Sample> loadChessFile(const std::string &path, bool labelRequired)
     return samples;
 }
 
-} // namespace mytorch
+}

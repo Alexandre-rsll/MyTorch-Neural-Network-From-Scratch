@@ -88,12 +88,12 @@ void parseEnPassant(std::string_view text, Fen &fen)
     fen.enPassantFile = text[0] - 'a';
 }
 
-int parseCounter(std::string_view text, std::string_view name, long long minimum)
+int parseCounter(std::string_view text, long long minimum, int fallback)
 {
     const auto value = utils::parseInt(text);
 
     if (!value || *value < minimum || *value > std::numeric_limits<int>::max())
-        throw ParseError("invalid " + std::string(name) + " '" + std::string(text) + "'");
+        return fallback;
     return static_cast<int>(*value);
 }
 
@@ -110,9 +110,9 @@ Fen parseFen(std::span<const std::string_view> fields)
     parseCastling(fields[2], fen);
     parseEnPassant(fields[3], fen);
     if (fields.size() > 4)
-        fen.halfmoveClock = parseCounter(fields[4], "halfmove clock", 0);
+        fen.halfmoveClock = parseCounter(fields[4], 0, fen.halfmoveClock);
     if (fields.size() > 5)
-        fen.fullmoveNumber = parseCounter(fields[5], "fullmove number", 1);
+        fen.fullmoveNumber = parseCounter(fields[5], 1, fen.fullmoveNumber);
     return fen;
 }
 
