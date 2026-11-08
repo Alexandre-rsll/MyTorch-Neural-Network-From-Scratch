@@ -51,7 +51,7 @@ AnalyzerArgs parseAnalyzerArgs(int argc, const char *const *argv)
     }
 
     if (!mode)
-        throw ParseError("missing mode: --train or --predict");
+        mode = Mode::Predict;
     if (saveFile && *mode != Mode::Train)
         throw ParseError("--save only works in train mode");
     if (positionals.size() != 2)
