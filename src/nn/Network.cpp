@@ -43,7 +43,7 @@ Network<T>::Network(const NetworkConfig &config, std::mt19937 &rng)
         throw std::invalid_argument("network: needs at least 2 layer sizes, got "
             + std::to_string(config.layers.size()));
     for (std::size_t i = 0; i + 1 < config.layers.size(); ++i) {
-        auto dense = std::make_unique<Dense<T>>(config.layers[i], config.layers[i + 1]);
+        auto dense = std::make_unique<Dense<T>>(config.layers[i], config.layers[i + 1], i == 0);
         initWeights(dense->weights(), config.weightInit, rng);
         add(std::move(dense));
         if (i + 2 < config.layers.size()) {
