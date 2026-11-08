@@ -7,7 +7,8 @@
 
 CXX			=	g++
 ARCH		?=
-CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem ../lib/eigen -DEIGEN_MPL2_ONLY $(ARCH)
+CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem ../lib/eigen -DEIGEN_MPL2_ONLY $(ARCH) -pthread
+LDFLAGS		=	-pthread
 
 ANALYZER	=	my_torch_analyzer
 GENERATOR	=	my_torch_generator
@@ -39,7 +40,8 @@ NN_SRC		=	src/nn/Tensor.cpp			\
 				src/nn/Dropout.cpp			\
 				src/nn/EarlyStopping.cpp	\
 				src/nn/Trainer.cpp			\
-				src/nn/NetworkIO.cpp
+				src/nn/NetworkIO.cpp	\
+				src/nn/ThreadPool.cpp
 
 COMMON_OBJ		=	$(COMMON_SRC:.cpp=.o)
 ANALYZER_OBJ	=	$(ANALYZER_SRC:.cpp=.o)
@@ -49,10 +51,10 @@ NN_OBJ			=	$(NN_SRC:.cpp=.o)
 all: $(ANALYZER) $(GENERATOR)
 
 $(ANALYZER): $(COMMON_OBJ) $(NN_OBJ) $(ANALYZER_OBJ)
-	$(CXX) -o $@ $^
+	$(CXX) -o $@ $^ $(LDFLAGS)
 
 $(GENERATOR): $(COMMON_OBJ) $(NN_OBJ) $(GENERATOR_OBJ)
-	$(CXX) -o $@ $^
+	$(CXX) -o $@ $^ $(LDFLAGS)
 
 clean:
 	rm -f $(COMMON_OBJ) $(NN_OBJ) $(ANALYZER_OBJ) $(GENERATOR_OBJ)
