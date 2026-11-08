@@ -6,6 +6,7 @@
 */
 
 #include "nn/Adam.hpp"
+#include "nn/ThreadPool.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -59,14 +60,21 @@ void Adam<T>::step(const std::vector<Param<T>> &params)
         const T *g = params[p].grad->data();
         T *m = _firstMoment[p].data();
         T *v = _secondMoment[p].data();
+        const std::size_t size = _firstMoment[p].size();
+        const std::size_t threads = size >= _minParallelSize ? ThreadPool::instance().size() : 1;
 
-        for (std::size_t i = 0; i < _firstMoment[p].size(); ++i) {
-            const T gradient = g[i] + _l2 * w[i];
+        ThreadPool::instance().run(threads, [&](std::size_t id, std::size_t count) {
+            const std::size_t begin = size * id / count;
+            const std::size_t end = size * (id + 1) / count;
 
-            m[i] = _beta1 * m[i] + (T(1) - _beta1) * gradient;
-            v[i] = _beta2 * v[i] + (T(1) - _beta2) * gradient * gradient;
-            w[i] -= _learningRate * (m[i] / correction1) / (std::sqrt(v[i] / correction2) + _epsilon);
-        }
+            for (std::size_t i = begin; i < end; ++i) {
+                const T gradient = g[i] + _l2 * w[i];
+
+                m[i] = _beta1 * m[i] + (T(1) - _beta1) * gradient;
+                v[i] = _beta2 * v[i] + (T(1) - _beta2) * gradient * gradient;
+                w[i] -= _learningRate * (m[i] / correction1) / (std::sqrt(v[i] / correction2) + _epsilon);
+            }
+        });
     }
 }
 
