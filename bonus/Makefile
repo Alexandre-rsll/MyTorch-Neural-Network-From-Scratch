@@ -7,7 +7,7 @@
 
 CXX			=	g++
 ARCH		?=
-CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem lib/eigen -DEIGEN_MPL2_ONLY $(ARCH)
+CXXFLAGS	=	-std=c++20 -Wall -Wextra -Werror -O2 -Iincludes -isystem ../lib/eigen -DEIGEN_MPL2_ONLY $(ARCH)
 
 ANALYZER	=	my_torch_analyzer
 GENERATOR	=	my_torch_generator
