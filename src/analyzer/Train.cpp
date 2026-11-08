@@ -55,27 +55,55 @@ std::vector<Scalar> classWeightsFor(const NetworkConfig &config, const std::vect
     return weights;
 }
 
+template <typename Transform>
+void addImages(std::vector<Sample> &samples, std::vector<std::size_t> &indices, Transform transform)
+{
+    const std::size_t count = indices.size();
+
+    for (std::size_t i = 0; i < count; ++i) {
+        samples.push_back(transform(samples[indices[i]]));
+        indices.push_back(samples.size() - 1);
+    }
+}
+
+void addSymmetries(std::vector<Sample> &samples, std::vector<std::size_t> &trainIndices, const NetworkConfig &config)
+{
+    const std::size_t images = (config.augmentColorFlip ? 2 : 1) * (config.augmentMirrorFiles ? 2 : 1);
+
+    samples.reserve(samples.size() + trainIndices.size() * (images - 1));
+    if (config.augmentColorFlip)
+        addImages(samples, trainIndices, [](const Sample &sample) {
+            return Sample{flipColors(sample.fen), flipColors(*sample.label)};
+        });
+    if (config.augmentMirrorFiles)
+        addImages(samples, trainIndices, [](const Sample &sample) {
+            return Sample{mirrorFiles(sample.fen), sample.label};
+        });
+}
+
 } // namespace
 
 void train(const AnalyzerArgs &args)
 {
     SavedNetwork<Scalar> saved = loadNetwork<Scalar>(args.loadFile);
-    const auto samples = loadChessFile(args.chessFile, true);
-    std::vector<std::size_t> labels(samples.size());
+    std::vector<Sample> samples = loadChessFile(args.chessFile, true);
     std::vector<std::size_t> trainIndices;
     std::vector<std::size_t> validationIndices;
 
+    splitIndices(samples.size(), saved.config, trainIndices, validationIndices);
+    const std::size_t fromFile = trainIndices.size();
+    addSymmetries(samples, trainIndices, saved.config);
+    std::vector<std::size_t> labels(samples.size());
     for (std::size_t i = 0; i < samples.size(); ++i)
         labels[i] = labelIndex(*samples[i].label);
-    splitIndices(samples.size(), saved.config, trainIndices, validationIndices);
-    std::cout << "training on " << trainIndices.size() << " positions, validating on "
-              << validationIndices.size() << std::endl;
+    std::cout << "training on " << trainIndices.size() << " positions (" << fromFile
+              << " from the file), validating on " << validationIndices.size() << std::endl;
 
     const std::unique_ptr<Optimizer<Scalar>> optimizer = makeOptimizer<Scalar>(saved.config);
     SoftmaxCrossEntropy<Scalar> loss(classWeightsFor(saved.config, labels, trainIndices));
     Trainer<Scalar> trainer(saved.network, loss, *optimizer, saved.config, std::cout);
 
-    trainer.fit(labels, makeInputProvider(samples), trainIndices, validationIndices);
+    trainer.fit(labels, makeInputProvider(samples, saved.config.encoding), trainIndices, validationIndices);
     saveNetwork(args.saveFile, saved.config, saved.network);
     std::cout << "network saved in '" << args.saveFile << "'" << std::endl;
 }
