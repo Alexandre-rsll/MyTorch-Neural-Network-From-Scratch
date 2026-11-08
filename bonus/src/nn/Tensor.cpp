@@ -7,8 +7,11 @@
 
 #include "nn/Tensor.hpp"
 
+#include "nn/ThreadPool.hpp"
+
 #include <Eigen/Core>
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -56,6 +59,28 @@ ConstMatrixMap<T> asMatrix(const Tensor<T> &t)
 }
 
 template <typename T>
+template <typename Result, typename Lhs, typename Rhs>
+void Tensor<T>::parallelProduct(Result result, const Lhs &lhs, const Rhs &rhs)
+{
+    ThreadPool &pool = ThreadPool::instance();
+    const Eigen::Index cols = result.cols();
+    const Eigen::Index work = result.rows() * cols * lhs.cols();
+    const Eigen::Index maxThreads = std::max<Eigen::Index>(1, cols / _columnAlign);
+    const std::size_t threads = work <= _minParallelWork ? 1
+        : static_cast<std::size_t>(std::min<Eigen::Index>(static_cast<Eigen::Index>(pool.size()), maxThreads));
+
+    pool.run(threads, [&](std::size_t thread, std::size_t count) {
+        const auto id = static_cast<Eigen::Index>(thread);
+        const auto total = static_cast<Eigen::Index>(count);
+        const Eigen::Index begin = (cols * id / total) / _columnAlign * _columnAlign;
+        const Eigen::Index end = id + 1 == total ? cols : (cols * (id + 1) / total) / _columnAlign * _columnAlign;
+
+        if (end > begin)
+            result.middleCols(begin, end - begin).noalias() = lhs * rhs.middleCols(begin, end - begin);
+    });
+}
+
+template <typename T>
 Tensor<T>::Tensor(std::vector<std::size_t> shape, T value)
     : _shape(std::move(shape)), _data(shapeSize(_shape), value)
 {
@@ -94,7 +119,7 @@ Tensor<T> Tensor<T>::matmul(const Tensor &other) const
             + shapeToString(other._shape) + " are not compatible");
     Tensor result({rows(), other.cols()});
 
-    asMatrix(result).noalias() = asMatrix(*this) * asMatrix(other);
+    parallelProduct(asMatrix(result), asMatrix(*this), asMatrix(other));
     return result;
 }
 
@@ -106,7 +131,7 @@ Tensor<T> Tensor<T>::transposedMatmul(const Tensor &other) const
             + shapeToString(other._shape) + " are not compatible");
     Tensor result({cols(), other.cols()});
 
-    asMatrix(result).noalias() = asMatrix(*this).transpose() * asMatrix(other);
+    parallelProduct(asMatrix(result), asMatrix(*this).transpose(), asMatrix(other));
     return result;
 }
 
@@ -118,7 +143,7 @@ Tensor<T> Tensor<T>::matmulTransposed(const Tensor &other) const
             + shapeToString(other._shape) + " are not compatible");
     Tensor result({rows(), other.rows()});
 
-    asMatrix(result).noalias() = asMatrix(*this) * asMatrix(other).transpose();
+    parallelProduct(asMatrix(result), asMatrix(*this), asMatrix(other).transpose());
     return result;
 }
 
