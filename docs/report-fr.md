@@ -9,7 +9,7 @@ Projet Epitech **G-CNA-501**. Un réseau de neurones codé from scratch en C++, 
 | `Checkmate White` / `Checkmate Black` | les blancs / les noirs ont gagné (échec et mat) |
 | `Stalemate` | pat (bonus, absent du dataset fourni) |
 
-**Résultat : 82,8 % de bonnes prédictions** (macro-F1 0,81) sur 50 000 positions jamais vues, avec le réseau pré-entraîné [`my_torch_network.nn`](../my_torch_network.nn) :
+**Résultat : 96,1 % de bonnes prédictions** (macro-F1 0,948) sur 50 000 positions jamais vues, avec le réseau pré-entraîné [`my_torch_network.nn`](../my_torch_network.nn) :
 
 ```bash
 make
